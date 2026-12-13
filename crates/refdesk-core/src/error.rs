@@ -1,0 +1,40 @@
+use thiserror::Error;
+
+/// Expected application failures (spec §17). Messages are shown to users as-is.
+#[derive(Debug, Error)]
+pub enum RefDeskError {
+    #[error("Source not found: {0}")]
+    SourceNotFound(String),
+    #[error("Invalid URL: {0}")]
+    InvalidUrl(String),
+    #[error("Crawl failed: {0}")]
+    CrawlFailed(String),
+    #[error("Content extraction failed: {0}")]
+    ExtractionFailed(String),
+    #[error(
+        "Unable to open the search index.\nRun `refdesk doctor` to diagnose the storage directory."
+    )]
+    IndexUnavailable,
+    #[error(
+        "Another process is currently modifying the RefDesk index.\n\nWait for the indexing operation to finish, then retry."
+    )]
+    WriterLockUnavailable,
+    #[error("Database error: {0}")]
+    DatabaseError(String),
+    #[error("Search failed: {0}")]
+    SearchFailed(String),
+    #[error("Document not found: {0}")]
+    DocumentNotFound(String),
+    #[error("Chunk not found: {0}")]
+    ChunkNotFound(String),
+    #[error("Invalid configuration:\n{0}")]
+    InvalidConfiguration(String),
+    #[error(
+        "An incomplete indexing operation was detected.\nRun `refdesk doctor` to inspect the index state."
+    )]
+    RecoveryRequired,
+    #[error(transparent)]
+    Io(#[from] std::io::Error),
+}
+
+pub type Result<T> = std::result::Result<T, RefDeskError>;
