@@ -7,6 +7,7 @@
 
 ## Tasks
 
+- [ ] Shared models from §7 (`DocumentationSource`, `Document`, `DocumentChunk`, `SourceStatus`, `SearchResult`) in `refdesk-core` (moved here from Phase 1).
 - [ ] `crates/refdesk-storage` (rusqlite): open with `journal_mode=WAL`, `busy_timeout` from config, and `foreign_keys=ON`. Migrations for all §9 tables plus indexes on `documents(source_id)`, `chunks(document_id)`, `chunks(source_id)` and `index_operations(status)`, with the version tracked in `PRAGMA user_version`.
 - [ ] Repository functions for sources, documents, chunks, crawl_runs, crawl_errors, index_metadata and index_operations. Use prepared statements, short transactions and UTC RFC 3339 timestamps.
 - [ ] Read-only open mode (`SQLITE_OPEN_READ_ONLY`) for `serve`, `search` and `get`.
