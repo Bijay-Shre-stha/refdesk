@@ -1,0 +1,12 @@
+[package]
+name = "refdesk-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+refdesk-core = { version = "0.1.0", path = "../refdesk-core" }
+rusqlite = { version = "0.44.0", features = ["bundled", "fallible_uint"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"

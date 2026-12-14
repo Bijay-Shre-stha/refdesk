@@ -5,6 +5,8 @@ use thiserror::Error;
 pub enum RefDeskError {
     #[error("Source not found: {0}")]
     SourceNotFound(String),
+    #[error("Source already registered: {0}")]
+    SourceAlreadyExists(String),
     #[error("Invalid URL: {0}")]
     InvalidUrl(String),
     #[error("Crawl failed: {0}")]
@@ -12,9 +14,9 @@ pub enum RefDeskError {
     #[error("Content extraction failed: {0}")]
     ExtractionFailed(String),
     #[error(
-        "Unable to open the search index.\nRun `refdesk doctor` to diagnose the storage directory."
+        "Unable to open the search index ({0}).\nRun `refdesk doctor` to diagnose the storage directory."
     )]
-    IndexUnavailable,
+    IndexUnavailable(String),
     #[error(
         "Another process is currently modifying the RefDesk index.\n\nWait for the indexing operation to finish, then retry."
     )]

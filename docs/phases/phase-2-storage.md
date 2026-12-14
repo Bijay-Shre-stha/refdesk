@@ -7,21 +7,21 @@
 
 ## Tasks
 
-- [ ] Shared models from §7 (`DocumentationSource`, `Document`, `DocumentChunk`, `SourceStatus`, `SearchResult`) in `refdesk-core` (moved here from Phase 1).
-- [ ] `crates/refdesk-storage` (rusqlite): open with `journal_mode=WAL`, `busy_timeout` from config, and `foreign_keys=ON`. Migrations for all §9 tables plus indexes on `documents(source_id)`, `chunks(document_id)`, `chunks(source_id)` and `index_operations(status)`, with the version tracked in `PRAGMA user_version`.
-- [ ] Repository functions for sources, documents, chunks, crawl_runs, crawl_errors, index_metadata and index_operations. Use prepared statements, short transactions and UTC RFC 3339 timestamps.
-- [ ] Read-only open mode (`SQLITE_OPEN_READ_ONLY`) for `serve`, `search` and `get`.
-- [ ] `crates/refdesk-indexer`: the Tantivy schema from §10.1, open-or-create the index in `index/`, and a writer handle.
-- [ ] Writer lock: `std::fs::File::try_lock` on `locks/writer.lock` in an RAII guard, returning `WriterLockUnavailable` with the §6.2 message.
-- [ ] `index_metadata`: `generation` (starting at 0), `schema_version` and `last_commit_at`.
-- [ ] Journal helpers: create a pending op, advance its status, and find incomplete ops.
-- [ ] CLI: `add <url> [--name]` (validates http/https only; full SSRF checks come in Phase 3), `sources` and `status <id>`.
+- [x] Shared models in `refdesk-core`: `DocumentationSource` and `SourceStatus`, plus `stable_id()` (SHA-256 based, pinned by a test). `Document`, `DocumentChunk` and `SearchResult` arrive in Phases 5 and 6 with their first users.
+- [x] `crates/refdesk-storage` (rusqlite, `bundled` + `fallible_uint`): open with `journal_mode=WAL`, `busy_timeout` from config, and `foreign_keys=ON`. Migrations for all §9 tables plus indexes, with the version tracked in `PRAGMA user_version`; a DB newer than the binary is refused.
+- [x] Repository functions for sources, index_metadata and index_operations, plus read-only document/chunk counts and the last crawl for `status`. Write functions for documents, chunks and crawl_runs/errors come in Phases 3 and 5 with their callers. Timestamps are produced by SQLite (`strftime`, UTC RFC 3339).
+- [x] Read-only open mode (`SQLITE_OPEN_READ_ONLY`) for `serve`, `search` and `get`. It works after all writers close and the WAL files are gone.
+- [x] `crates/refdesk-indexer`: the Tantivy 0.27 schema from §10.1 (all fields stored), open-or-create in `index/`, and a reader with a manual reload policy.
+- [x] Writer lock: `std::fs::File::try_lock` on `locks/writer.lock` in an RAII guard, returning `WriterLockUnavailable` with the §6.2 message. `open_writer()` requires `&WriterLock`, so you can't get a writer without the lock.
+- [x] `index_metadata`: `generation` (starts at 0) and `schema_version` (1) are seeded by the migration. `last_commit_at` and the generation bump come in Phase 5, inside the commit transaction.
+- [x] Journal helpers: `start_operation`, `set_operation_status` and `incomplete_operations`.
+- [x] CLI: `add <url> [--name]` (http/https and host only; SSRF checks and normalization come in Phase 3), `sources`, `status <id>`, and a `doctor` that reports the database, index, generation, lock and incomplete operations.
 
 ## Done when
 
-- [ ] Migrations apply to a fresh DB and are idempotent on re-run.
-- [ ] Lock tests: the second lock fails with the right error, the lock is released on drop, and it is released when the holding **child process** is killed.
-- [ ] A Tantivy index opens read-only while a writer holds the lock.
-- [ ] `refdesk add https://example.com/docs` → `sources` lists it → `status` shows `pending`.
-- [ ] Clippy is clean and all tests pass.
-- [ ] Commit-and-push checkpoint.
+- [x] Migrations apply to a fresh DB and are idempotent on re-run.
+- [x] Lock tests: the second lock fails with the right error, the lock is released on drop, and it is released when the holding **child process** is killed.
+- [x] A Tantivy index opens read-only while a writer holds the lock (and sees new commits only after `reload()`).
+- [x] `refdesk add https://example.com/docs` → `sources` lists it → `status` shows `pending`.
+- [x] Clippy is clean and all tests pass (23).
+- [x] Commit-and-push checkpoint.
