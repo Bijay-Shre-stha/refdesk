@@ -57,9 +57,65 @@ impl FromStr for SourceStatus {
     }
 }
 
+/// Outcome of one crawl run (`crawl_runs.status`, spec §9.4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CrawlStatus {
+    Running,
+    Completed,
+    /// Some pages failed. A partial crawl must never delete documents it didn't see (§12.4).
+    Partial,
+    Failed,
+}
+
+impl CrawlStatus {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Partial => "partial",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// Page counters for a crawl run.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct CrawlStats {
+    pub discovered: u64,
+    pub processed: u64,
+    pub failed: u64,
+}
+
+impl CrawlStats {
+    /// No page fetched → failed; any failure → partial; otherwise completed.
+    pub fn status(&self) -> CrawlStatus {
+        match (self.processed, self.failed) {
+            (0, _) => CrawlStatus::Failed,
+            (_, 0) => CrawlStatus::Completed,
+            _ => CrawlStatus::Partial,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn crawl_status_from_stats() {
+        let s = |processed, failed| {
+            CrawlStats {
+                discovered: 9,
+                processed,
+                failed,
+            }
+            .status()
+        };
+        assert_eq!(s(0, 0), CrawlStatus::Failed);
+        assert_eq!(s(0, 3), CrawlStatus::Failed);
+        assert_eq!(s(5, 0), CrawlStatus::Completed);
+        assert_eq!(s(5, 1), CrawlStatus::Partial);
+    }
 
     #[test]
     fn status_round_trips() {
