@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 use refdesk_core::{Config, RefDeskError};
+use refdesk_crawler::validate_source_url;
 use refdesk_indexer::WriterLock;
 use refdesk_storage::Db;
 use tracing_subscriber::EnvFilter;
@@ -152,20 +153,6 @@ fn open_db(cfg: &Config) -> Result<Db> {
     )?)
 }
 
-/// Basic shape check for `add`. ponytail: scheme + host only; Phase 3 adds SSRF/IP checks.
-fn validate_source_url(raw: &str) -> Result<Url> {
-    let url = Url::parse(raw).map_err(|e| RefDeskError::InvalidUrl(format!("{raw}: {e}")))?;
-    if !matches!(url.scheme(), "http" | "https") {
-        return Err(
-            RefDeskError::InvalidUrl(format!("{raw}: only http and https are supported")).into(),
-        );
-    }
-    if url.host_str().is_none_or(str::is_empty) {
-        return Err(RefDeskError::InvalidUrl(format!("{raw}: missing host")).into());
-    }
-    Ok(url)
-}
-
 /// "https://docs.rs/tokio/" -> "docs.rs/tokio"
 fn default_name(url: &Url) -> String {
     format!("{}{}", url.host_str().unwrap_or_default(), url.path())
@@ -215,23 +202,6 @@ fn doctor(cfg: &Config) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn source_url_validation() {
-        assert!(validate_source_url("https://docs.rs/tokio").is_ok());
-        assert!(validate_source_url("http://example.com").is_ok());
-        for bad in [
-            "ftp://example.com",
-            "file:///etc/passwd",
-            "not a url",
-            "https://",
-        ] {
-            assert!(
-                validate_source_url(bad).is_err(),
-                "{bad} should be rejected"
-            );
-        }
-    }
 
     #[test]
     fn default_names() {

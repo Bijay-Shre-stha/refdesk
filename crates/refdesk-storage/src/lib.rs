@@ -1,9 +1,12 @@
 //! SQLite metadata store (spec §6.3, §9). SQLite holds the canonical content; Tantivy is derived.
 
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use refdesk_core::{DocumentationSource, RefDeskError, Result, SourceStatus, stable_id};
+use refdesk_core::{
+    CrawlStats, CrawlStatus, DocumentationSource, RefDeskError, Result, SourceStatus, stable_id,
+};
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, Row, params};
 
 /// Schema migrations, applied in order; `PRAGMA user_version` records how many have run.
@@ -262,20 +265,7 @@ impl Db {
 
     /// Record a new mutation as `pending` and return its ID.
     pub fn start_operation(&self, operation_type: &str, source_id: Option<&str>) -> Result<String> {
-        let nanos = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos()
-            .to_string();
-        let id = stable_id(
-            "op",
-            &[
-                operation_type,
-                source_id.unwrap_or(""),
-                &nanos,
-                &std::process::id().to_string(),
-            ],
-        );
+        let id = fresh_id("op", &[operation_type, source_id.unwrap_or("")]);
         let sql = format!(
             "INSERT INTO index_operations (id, operation_type, source_id, status, started_at)
              VALUES (?1, ?2, ?3, 'pending', {NOW})"
@@ -331,6 +321,80 @@ impl Db {
             .map_err(db)?;
         rows.collect::<rusqlite::Result<_>>().map_err(db)
     }
+}
+
+impl Db {
+    // ---- crawl runs (spec §9.4–9.5) ----
+
+    /// Open a `running` crawl run for a source and return its ID.
+    pub fn start_crawl_run(&self, source_id: &str) -> Result<String> {
+        let id = fresh_id("run", &[source_id]);
+        let sql = format!(
+            "INSERT INTO crawl_runs (id, source_id, started_at, status) VALUES (?1, ?2, {NOW}, ?3)"
+        );
+        self.conn
+            .execute(&sql, params![id, source_id, CrawlStatus::Running.as_str()])
+            .map_err(db)?;
+        Ok(id)
+    }
+
+    /// One row per failed URL, written as the crawl goes so a crash keeps what was learned.
+    pub fn record_crawl_error(&self, run_id: &str, url: &str, message: &str) -> Result<()> {
+        let sql = format!(
+            "INSERT INTO crawl_errors (id, crawl_run_id, url, error_message, occurred_at)
+             VALUES (?1, ?2, ?3, ?4, {NOW})"
+        );
+        self.conn
+            .execute(
+                &sql,
+                params![fresh_id("err", &[run_id, url]), run_id, url, message],
+            )
+            .map_err(db)?;
+        Ok(())
+    }
+
+    /// Close a run with its final counters; the status follows from them (partial on any failure).
+    pub fn finish_crawl_run(&self, run_id: &str, stats: &CrawlStats) -> Result<()> {
+        let sql = format!(
+            "UPDATE crawl_runs SET completed_at = {NOW}, pages_discovered = ?2,
+             pages_processed = ?3, pages_failed = ?4, status = ?5 WHERE id = ?1"
+        );
+        let n = self
+            .conn
+            .execute(
+                &sql,
+                params![
+                    run_id,
+                    stats.discovered,
+                    stats.processed,
+                    stats.failed,
+                    stats.status().as_str()
+                ],
+            )
+            .map_err(db)?;
+        if n == 0 {
+            return Err(RefDeskError::DatabaseError(format!(
+                "unknown crawl run: {run_id}"
+            )));
+        }
+        Ok(())
+    }
+}
+
+/// A new unique ID: the parts plus time, pid and a process-wide counter, so two IDs
+/// minted in the same clock tick still differ.
+fn fresh_id(prefix: &str, parts: &[&str]) -> String {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos()
+        .to_string();
+    let pid = std::process::id().to_string();
+    let n = COUNTER.fetch_add(1, Ordering::Relaxed).to_string();
+    let mut all = parts.to_vec();
+    all.extend([nanos.as_str(), pid.as_str(), n.as_str()]);
+    stable_id(prefix, &all)
 }
 
 const SOURCE_COLUMNS: &str =
@@ -479,6 +543,44 @@ mod tests {
             db.set_operation_status("op_missing", OpStatus::Failed, None)
                 .is_err()
         );
+    }
+
+    #[test]
+    fn crawl_runs_record_errors_and_finish_partial() {
+        let (_dir, db) = fresh();
+        let s = db.add_source("A", "https://a.test/").unwrap();
+        let run = db.start_crawl_run(&s.id).unwrap();
+        assert_eq!(db.last_crawl(&s.id).unwrap().unwrap().status, "running");
+        db.record_crawl_error(&run, "https://a.test/x", "HTTP 500")
+            .unwrap();
+        db.record_crawl_error(&run, "https://a.test/x", "HTTP 500")
+            .unwrap(); // same URL twice still gets distinct IDs
+        let stats = CrawlStats {
+            discovered: 3,
+            processed: 2,
+            failed: 1,
+        };
+        db.finish_crawl_run(&run, &stats).unwrap();
+        let last = db.last_crawl(&s.id).unwrap().unwrap();
+        assert_eq!(
+            (
+                last.status.as_str(),
+                last.pages_discovered,
+                last.pages_processed,
+                last.pages_failed
+            ),
+            ("partial", 3, 2, 1)
+        );
+        let errors: u64 = db
+            .conn
+            .query_row(
+                "SELECT COUNT(*) FROM crawl_errors WHERE crawl_run_id = ?1",
+                [&run],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(errors, 2);
+        assert!(db.finish_crawl_run("run_missing", &stats).is_err());
     }
 
     #[test]

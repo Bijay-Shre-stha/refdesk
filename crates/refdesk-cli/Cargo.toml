@@ -12,6 +12,7 @@ path = "src/main.rs"
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
 refdesk-core = { version = "0.1.0", path = "../refdesk-core" }
+refdesk-crawler = { version = "0.1.0", path = "../refdesk-crawler" }
 refdesk-indexer = { version = "0.1.0", path = "../refdesk-indexer" }
 refdesk-storage = { version = "0.1.0", path = "../refdesk-storage" }
 tracing = "0.1.44"
