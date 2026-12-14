@@ -5,7 +5,7 @@ The spec `docs/refdesk.md` §22 is split into one file per phase. **Work on one 
 | # | Phase | File | Status |
 |---|---|---|---|
 | 1 | Foundation | [phase-1-foundation.md](phase-1-foundation.md) | ✅ done |
-| 2 | Storage & index ownership | [phase-2-storage.md](phase-2-storage.md) | ⬜ todo |
+| 2 | Storage & index ownership | [phase-2-storage.md](phase-2-storage.md) | 🟨 in progress |
 | 3 | Discovery & crawling | [phase-3-crawling.md](phase-3-crawling.md) | ⬜ todo |
 | 4 | Extraction & chunking | [phase-4-extraction-chunking.md](phase-4-extraction-chunking.md) | ⬜ todo |
 | 5 | Indexing & recovery | [phase-5-indexing-recovery.md](phase-5-indexing-recovery.md) | ⬜ todo |

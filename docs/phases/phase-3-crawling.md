@@ -14,7 +14,8 @@
 - [ ] robots.txt following RFC 9309 (4xx = allow, 5xx = disallow), with `Sitemap:` lines feeding discovery.
 - [ ] Discovery order: robots sitemaps → `/sitemap.xml` → link crawl.
 - [ ] Record `crawl_runs` and `crawl_errors`, and mark a crawl partial when it has failures.
-- [ ] Apply the same SSRF validation to `refdesk add`.
+- [ ] Apply the same SSRF validation **and URL normalization** to `refdesk add` (replacing the basic `validate_source_url` in the CLI). Today `https://a.test/x` and `https://a.test/x/` register as two separate sources.
+- [ ] Storage write functions for `crawl_runs` and `crawl_errors` (deferred from Phase 2).
 
 ## Done when
 

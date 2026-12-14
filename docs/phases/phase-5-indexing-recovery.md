@@ -7,7 +7,8 @@
 
 ## Tasks
 
-- [ ] Stable IDs: `document_id = hash(source_id + canonical_url)`, `chunk_id = hash(document_id + chunk_index)`.
+- [ ] Stable IDs via `refdesk_core::stable_id`: `document_id = stable_id("doc", [source_id, canonical_url])`, `chunk_id = stable_id("chk", [document_id, chunk_index])`.
+- [ ] `Document`/`DocumentChunk` models, storage write functions for documents and chunks, and the generation bump plus `last_commit_at` inside the metadata transaction (deferred from Phase 2).
 - [ ] `index <source-id>`: lock → recover → journal → crawl/extract/chunk (no transaction open) → Tantivy commit → a single SQLite transaction (data + generation bump + op status) → completed → unlock.
 - [ ] `refresh`: skip docs whose hash is unchanged, replace changed docs' chunks wholesale, delete stale docs only after a clean crawl, and mark the source `PartiallyIndexed` after a partial crawl.
 - [ ] `remove`: delete the Tantivy terms for the `source_id` and cascade-delete in SQLite, both under the journal.
