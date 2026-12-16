@@ -1,0 +1,9 @@
+[package]
+name = "refdesk-extractor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+refdesk-core = { version = "0.1.0", path = "../refdesk-core" }
+scraper = "0.29.0"

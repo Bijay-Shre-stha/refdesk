@@ -1646,6 +1646,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "refdesk-chunker"
+version = "0.1.0"
+dependencies = [
+ "refdesk-core",
+]
+
+[[package]]
 name = "refdesk-cli"
 version = "0.1.0"
 dependencies = [
@@ -1691,6 +1698,14 @@ dependencies = [
  "scraper",
  "texting_robots",
  "url",
+]
+
+[[package]]
+name = "refdesk-extractor"
+version = "0.1.0"
+dependencies = [
+ "refdesk-core",
+ "scraper",
 ]
 
 [[package]]
