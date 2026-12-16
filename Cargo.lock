@@ -1661,7 +1661,10 @@ dependencies = [
  "refdesk-core",
  "refdesk-crawler",
  "refdesk-indexer",
+ "refdesk-search",
  "refdesk-storage",
+ "serde",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
  "url",
@@ -1723,6 +1726,19 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "refdesk-search"
+version = "0.1.0"
+dependencies = [
+ "refdesk-core",
+ "refdesk-indexer",
+ "refdesk-storage",
+ "serde",
+ "tantivy",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]

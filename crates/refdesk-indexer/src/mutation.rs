@@ -392,7 +392,8 @@ fn source_term(index: &Index, source_id: &str) -> Term {
 }
 
 /// One Tantivy entry per chunk (schema v1).
-fn entry(schema: &Schema, url: &str, title: &str, c: &DocumentChunk) -> TantivyDocument {
+/// The Tantivy entry for one chunk (schema v1). Public so read-side tests build identical fixtures.
+pub fn entry(schema: &Schema, url: &str, title: &str, c: &DocumentChunk) -> TantivyDocument {
     let mut d = TantivyDocument::new();
     d.add_text(field(schema, "chunk_id"), &c.id);
     d.add_text(field(schema, "document_id"), &c.document_id);
