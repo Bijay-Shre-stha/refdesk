@@ -1712,9 +1712,16 @@ dependencies = [
 name = "refdesk-indexer"
 version = "0.1.0"
 dependencies = [
+ "refdesk-chunker",
  "refdesk-core",
+ "refdesk-crawler",
+ "refdesk-extractor",
+ "refdesk-storage",
  "tantivy",
  "tempfile",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]

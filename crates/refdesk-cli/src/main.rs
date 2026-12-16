@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use anyhow::{Result, bail};
 use clap::{Parser, Subcommand};
 use refdesk_core::{Config, RefDeskError};
-use refdesk_crawler::validate_source_url;
-use refdesk_indexer::WriterLock;
+use refdesk_crawler::{NetworkPolicy, validate_source_url};
+use refdesk_indexer::{Mode, Store, WriterLock};
 use refdesk_storage::Db;
 use tracing_subscriber::EnvFilter;
 use url::Url;
@@ -52,7 +52,11 @@ enum Command {
     /// Start the read-only MCP server
     Serve,
     /// Diagnose installation and storage
-    Doctor,
+    Doctor {
+        /// Rebuild the whole search index from the metadata database
+        #[arg(long)]
+        repair: bool,
+    },
     /// Display version
     Version,
 }
@@ -90,7 +94,7 @@ fn main() -> Result<()> {
     cfg.ensure_layout()?;
 
     match cli.command {
-        Command::Doctor => doctor(&cfg),
+        Command::Doctor { repair } => doctor(&cfg, repair),
         Command::Add { url, name } => {
             let url = validate_source_url(&url)?;
             let name = name.unwrap_or_else(|| default_name(&url));
@@ -135,7 +139,13 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
-        Command::Index { .. } | Command::Refresh { .. } | Command::Remove { .. } => todo_phase(5),
+        Command::Index { source_id } => sync(&cfg, &source_id, Mode::Index),
+        Command::Refresh { source_id } => sync(&cfg, &source_id, Mode::Refresh),
+        Command::Remove { source_id } => {
+            let generation = Store::open(&cfg)?.remove(&source_id)?;
+            println!("Removed {source_id} (generation {generation})");
+            Ok(())
+        }
         Command::Search { .. } | Command::Get(_) => todo_phase(6),
         Command::Serve => todo_phase(7),
         Command::Version => unreachable!("handled above"),
@@ -144,6 +154,28 @@ fn main() -> Result<()> {
 
 fn todo_phase(phase: u8) -> Result<()> {
     bail!("not implemented yet (planned for phase {phase})")
+}
+
+fn sync(cfg: &Config, source_id: &str, mode: Mode) -> Result<()> {
+    let store = Store::open(cfg)?;
+    let r = store.sync(cfg, source_id, mode, NetworkPolicy::default())?;
+    println!(
+        "{source_id}: {} - {} pages crawled, {} failed; {} documents updated ({} chunks), {} unchanged, {} removed; generation {}",
+        r.status,
+        r.stats.processed,
+        r.stats.failed,
+        r.changed,
+        r.chunks,
+        r.unchanged,
+        r.deleted,
+        r.generation
+    );
+    if r.stats.failed > 0 {
+        println!(
+            "Some pages failed; see `refdesk status {source_id}`. Run `refdesk refresh {source_id}` to retry."
+        );
+    }
+    Ok(())
 }
 
 fn open_db(cfg: &Config) -> Result<Db> {
@@ -160,7 +192,12 @@ fn default_name(url: &Url) -> String {
         .to_string()
 }
 
-fn doctor(cfg: &Config) -> Result<()> {
+fn doctor(cfg: &Config, repair: bool) -> Result<()> {
+    if repair {
+        // Opening the store recovers interrupted ops first; repair then rebuilds everything.
+        let generation = Store::open(cfg)?.repair()?;
+        println!("repair:      index rebuilt from the metadata database (generation {generation})");
+    }
     println!("data dir:    {}", cfg.data_dir.display());
     let db = open_db(cfg)?;
     println!("database:    ok (schema v{})", db.user_version()?);
@@ -185,7 +222,7 @@ fn doctor(cfg: &Config) -> Result<()> {
         println!("operations:  no incomplete operations");
     } else {
         println!(
-            "operations:  {} incomplete (recovery runs before the next index write)",
+            "operations:  {} incomplete (recovery runs before the next index write, or run `refdesk doctor --repair`)",
             ops.len()
         );
         for op in ops {

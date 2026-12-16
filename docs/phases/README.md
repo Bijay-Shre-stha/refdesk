@@ -8,7 +8,7 @@ The spec `docs/refdesk.md` §22 is split into one file per phase. **Work on one 
 | 2 | Storage & index ownership | [phase-2-storage.md](phase-2-storage.md) | ✅ done |
 | 3 | Discovery & crawling | [phase-3-crawling.md](phase-3-crawling.md) | ✅ done |
 | 4 | Extraction & chunking | [phase-4-extraction-chunking.md](phase-4-extraction-chunking.md) | ✅ done |
-| 5 | Indexing & recovery | [phase-5-indexing-recovery.md](phase-5-indexing-recovery.md) | ⬜ todo |
+| 5 | Indexing & recovery | [phase-5-indexing-recovery.md](phase-5-indexing-recovery.md) | 🟨 in progress |
 | 6 | Search & retrieval | [phase-6-search.md](phase-6-search.md) | ⬜ todo |
 | 7 | MCP server | [phase-7-mcp.md](phase-7-mcp.md) | ⬜ todo |
 | 8 | Release | [phase-8-release.md](phase-8-release.md) | ⬜ todo |
