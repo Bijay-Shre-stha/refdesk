@@ -17,9 +17,26 @@ pub fn stable_id(prefix: &str, parts: &[&str]) -> String {
     format!("{prefix}_{hex}")
 }
 
+/// Full SHA-256 hex of normalized Markdown. Refresh (§12.4) skips documents whose hash is unchanged.
+pub fn content_hash(markdown: &str) -> String {
+    Sha256::digest(markdown.as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn content_hash_is_plain_sha256() {
+        // printf 'abc' | sha256sum
+        assert_eq!(
+            content_hash("abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
 
     #[test]
     fn stable_and_separator_safe() {

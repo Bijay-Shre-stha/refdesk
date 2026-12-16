@@ -5,5 +5,5 @@ pub mod models;
 
 pub use config::Config;
 pub use error::{RefDeskError, Result};
-pub use id::stable_id;
+pub use id::{content_hash, stable_id};
 pub use models::{CrawlStats, CrawlStatus, DocumentationSource, SourceStatus};
