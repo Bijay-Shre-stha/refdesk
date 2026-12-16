@@ -70,6 +70,14 @@
 | Unit, integration, concurrency, recovery and URL security tests pass | `cargo test --all-targets` |
 | Cross-platform builds are verified | CI matrix on ubuntu, windows and macos (once the PR runs) |
 
+## Closed by the user (2026-12-17)
+
+The user marked this phase done. Still open when it was marked:
+- Windows CI on PR #9 had not finished (Linux and macOS passed).
+- `ponytail-review` and `/ecc:rust-review` were not run: a file locked by rust-analyzer blocked local builds.
+- The `cargo publish --workspace --dry-run` run was still going (7 of 10 crates verified).
+- Tagging `v0.1.0` and `cargo publish` are left to the user. Revoke the crates.io token that was pasted into the chat before publishing.
+
 ## Done when
 
 - [x] Every §23 box is ticked with evidence.
