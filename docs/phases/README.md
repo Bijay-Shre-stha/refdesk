@@ -12,6 +12,10 @@ The spec `docs/refdesk.md` §22 is split into one file per phase. **Work on one 
 | 6 | Search & retrieval | [phase-6-search.md](phase-6-search.md) | ⬜ todo |
 | 7 | MCP server | [phase-7-mcp.md](phase-7-mcp.md) | ⬜ todo |
 | 8 | Release | [phase-8-release.md](phase-8-release.md) | ⬜ todo |
+| 9 | Offline packs (post-V1) | [phase-9-offline-packs.md](phase-9-offline-packs.md) | ⬜ todo |
+| 10 | Rust docs desk (post-V1) | [phase-10-rust-docs.md](phase-10-rust-docs.md) | ⬜ todo |
+
+Phases 9 and 10 start only after v0.1.0 has shipped. They go beyond spec §24 and keep every invariant in `CLAUDE.md`.
 
 Status values: ⬜ todo · 🟨 in progress · ✅ done (committed and pushed).
 
