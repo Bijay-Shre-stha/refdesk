@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use clap::{Parser, Subcommand};
 use refdesk_core::{Config, RefDeskError};
 use refdesk_crawler::{NetworkPolicy, validate_source_url};
@@ -94,6 +94,8 @@ fn main() -> Result<()> {
                 .unwrap_or_else(|_| EnvFilter::new(&cfg.general.log_level)),
         )
         .with_writer(std::io::stderr)
+        // MCP clients capture stderr into log files; colour codes only help a terminal.
+        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stderr()))
         .init();
     cfg.ensure_layout()?;
 
@@ -210,13 +212,9 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
-        Command::Serve => todo_phase(7),
+        Command::Serve => Ok(refdesk_mcp::serve(cfg)?),
         Command::Version => unreachable!("handled above"),
     }
-}
-
-fn todo_phase(phase: u8) -> Result<()> {
-    bail!("not implemented yet (planned for phase {phase})")
 }
 
 fn print_json(v: &impl serde::Serialize) -> Result<()> {

@@ -10,7 +10,7 @@ The spec `docs/refdesk.md` §22 is split into one file per phase. **Work on one 
 | 4 | Extraction & chunking | [phase-4-extraction-chunking.md](phase-4-extraction-chunking.md) | ✅ done |
 | 5 | Indexing & recovery | [phase-5-indexing-recovery.md](phase-5-indexing-recovery.md) | ✅ done |
 | 6 | Search & retrieval | [phase-6-search.md](phase-6-search.md) | ✅ done |
-| 7 | MCP server | [phase-7-mcp.md](phase-7-mcp.md) | ⬜ todo |
+| 7 | MCP server | [phase-7-mcp.md](phase-7-mcp.md) | ✅ done |
 | 8 | Release | [phase-8-release.md](phase-8-release.md) | ⬜ todo |
 | 9 | Offline packs (post-V1) | [phase-9-offline-packs.md](phase-9-offline-packs.md) | ⬜ todo |
 | 10 | Rust docs desk (post-V1) | [phase-10-rust-docs.md](phase-10-rust-docs.md) | ⬜ todo |
