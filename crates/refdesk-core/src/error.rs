@@ -29,6 +29,8 @@ pub enum RefDeskError {
     DocumentNotFound(String),
     #[error("Chunk not found: {0}")]
     ChunkNotFound(String),
+    #[error("Invalid input: {0}")]
+    InvalidInput(String),
     #[error("Invalid configuration:\n{0}")]
     InvalidConfiguration(String),
     #[error(

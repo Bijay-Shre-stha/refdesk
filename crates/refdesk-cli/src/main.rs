@@ -5,6 +5,7 @@ use clap::{Parser, Subcommand};
 use refdesk_core::{Config, RefDeskError};
 use refdesk_crawler::{NetworkPolicy, validate_source_url};
 use refdesk_indexer::{Mode, Store, WriterLock};
+use refdesk_search::SearchService;
 use refdesk_storage::Db;
 use tracing_subscriber::EnvFilter;
 use url::Url;
@@ -16,6 +17,9 @@ struct Cli {
     /// Data directory (default: ~/.refdesk)
     #[arg(long, global = true)]
     data_dir: Option<PathBuf>,
+    /// Print `search` and `get` results as JSON
+    #[arg(long, global = true)]
+    json: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -146,7 +150,66 @@ fn main() -> Result<()> {
             println!("Removed {source_id} (generation {generation})");
             Ok(())
         }
-        Command::Search { .. } | Command::Get(_) => todo_phase(6),
+        Command::Search {
+            query,
+            source,
+            limit,
+        } => {
+            let r = SearchService::open(&cfg)?.search(&query, source.as_deref(), limit)?;
+            if cli.json {
+                return print_json(&r);
+            }
+            if r.results.is_empty() {
+                println!("No results for {:?}.", r.query);
+            }
+            for (i, h) in r.results.iter().enumerate() {
+                let heading = h
+                    .heading
+                    .as_deref()
+                    .map(|x| format!(" > {x}"))
+                    .unwrap_or_default();
+                println!("{}. {}{heading}  (score {:.2})", i + 1, h.title, h.score);
+                println!("   {}", h.url);
+                println!("   document {}  chunk {}", h.document_id, h.chunk_id);
+                println!(
+                    "   {}\n",
+                    h.snippet.split_whitespace().collect::<Vec<_>>().join(" ")
+                );
+            }
+            Ok(())
+        }
+        Command::Get(GetCommand::Chunk { chunk_id }) => {
+            let c = SearchService::open(&cfg)?.get_chunk(&chunk_id)?;
+            if cli.json {
+                return print_json(&c);
+            }
+            println!("{}  ({})", c.title, c.url);
+            if let Some(h) = &c.heading {
+                println!("## {h}");
+            }
+            println!("\n{}", c.content);
+            Ok(())
+        }
+        Command::Get(GetCommand::Document {
+            document_id,
+            offset,
+            max_chars,
+        }) => {
+            let p = SearchService::open(&cfg)?.get_document(&document_id, offset, max_chars)?;
+            if cli.json {
+                return print_json(&p);
+            }
+            println!("{}  ({})\n", p.title, p.url);
+            println!("{}", p.content);
+            if let Some(next) = p.next_offset {
+                println!(
+                    "\n[truncated: chars {}..{}; continue with --offset {next}]",
+                    p.offset,
+                    p.offset + p.returned_chars
+                );
+            }
+            Ok(())
+        }
         Command::Serve => todo_phase(7),
         Command::Version => unreachable!("handled above"),
     }
@@ -154,6 +217,11 @@ fn main() -> Result<()> {
 
 fn todo_phase(phase: u8) -> Result<()> {
     bail!("not implemented yet (planned for phase {phase})")
+}
+
+fn print_json(v: &impl serde::Serialize) -> Result<()> {
+    println!("{}", serde_json::to_string_pretty(v)?);
+    Ok(())
 }
 
 fn sync(cfg: &Config, source_id: &str, mode: Mode) -> Result<()> {

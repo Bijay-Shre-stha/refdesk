@@ -1,0 +1,16 @@
+[package]
+name = "refdesk-search"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+refdesk-core = { version = "0.1.0", path = "../refdesk-core" }
+refdesk-storage = { version = "0.1.0", path = "../refdesk-storage" }
+serde = { version = "1.0.230", features = ["derive"] }
+tantivy = "0.27.0"
+tracing = "0.1.44"
+
+[dev-dependencies]
+refdesk-indexer = { version = "0.1.0", path = "../refdesk-indexer" }
+tempfile = "3.27.0"

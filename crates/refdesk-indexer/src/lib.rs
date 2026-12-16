@@ -3,7 +3,7 @@
 //! [`Store`] runs the index mutations (index, refresh, remove, recovery, repair).
 
 mod mutation;
-pub use mutation::{Mode, Report, Store};
+pub use mutation::{Mode, Report, Store, entry};
 
 use std::fs::{File, TryLockError};
 use std::path::Path;

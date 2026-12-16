@@ -429,31 +429,49 @@ impl Db {
         let mut stmt = self
             .conn
             .prepare_cached(&format!(
-                "SELECT d.url, d.title, c.id, c.document_id, c.source_id, c.chunk_index,
-                        c.heading, c.content, c.word_count
-                 FROM chunks c JOIN documents d ON d.id = c.document_id
-                 {filter}
-                 ORDER BY c.document_id, c.chunk_index"
+                "{INDEX_ROW_COLUMNS} {filter} ORDER BY c.document_id, c.chunk_index"
             ))
             .map_err(db)?;
         let rows = stmt
-            .query_map(rusqlite::params_from_iter(source_id), |r| {
-                Ok(IndexRow {
-                    url: r.get(0)?,
-                    title: r.get(1)?,
-                    chunk: DocumentChunk {
-                        id: r.get(2)?,
-                        document_id: r.get(3)?,
-                        source_id: r.get(4)?,
-                        chunk_index: r.get(5)?,
-                        heading: r.get(6)?,
-                        content: r.get(7)?,
-                        word_count: r.get(8)?,
-                    },
-                })
-            })
+            .query_map(rusqlite::params_from_iter(source_id), row_to_index_row)
             .map_err(db)?;
         rows.collect::<rusqlite::Result<_>>().map_err(db)
+    }
+
+    /// One chunk with its document's URL and title (`get_chunk`, §11.4).
+    pub fn get_chunk(&self, chunk_id: &str) -> Result<IndexRow> {
+        self.conn
+            .prepare_cached(&format!("{INDEX_ROW_COLUMNS} WHERE c.id = ?1"))
+            .map_err(db)?
+            .query_row([chunk_id], row_to_index_row)
+            .optional()
+            .map_err(db)?
+            .ok_or_else(|| RefDeskError::ChunkNotFound(chunk_id.to_string()))
+    }
+
+    /// One stored document with its full normalized content (`get_document`, §11.5).
+    pub fn get_document(&self, document_id: &str) -> Result<Document> {
+        self.conn
+            .prepare_cached(
+                "SELECT id, source_id, url, title, content, content_hash, indexed_at, updated_at
+                 FROM documents WHERE id = ?1",
+            )
+            .map_err(db)?
+            .query_row([document_id], |r| {
+                Ok(Document {
+                    id: r.get(0)?,
+                    source_id: r.get(1)?,
+                    url: r.get(2)?,
+                    title: r.get(3)?,
+                    content: r.get(4)?,
+                    content_hash: r.get(5)?,
+                    indexed_at: r.get(6)?,
+                    updated_at: r.get(7)?,
+                })
+            })
+            .optional()
+            .map_err(db)?
+            .ok_or_else(|| RefDeskError::DocumentNotFound(document_id.to_string()))
     }
 
     /// Apply one index/refresh and return the new generation. One transaction.
@@ -583,6 +601,27 @@ fn fresh_id(prefix: &str, parts: &[&str]) -> String {
     let mut all = parts.to_vec();
     all.extend([nanos.as_str(), pid.as_str(), n.as_str()]);
     stable_id(prefix, &all)
+}
+
+const INDEX_ROW_COLUMNS: &str =
+    "SELECT d.url, d.title, c.id, c.document_id, c.source_id, c.chunk_index,
+            c.heading, c.content, c.word_count
+     FROM chunks c JOIN documents d ON d.id = c.document_id";
+
+fn row_to_index_row(r: &Row) -> rusqlite::Result<IndexRow> {
+    Ok(IndexRow {
+        url: r.get(0)?,
+        title: r.get(1)?,
+        chunk: DocumentChunk {
+            id: r.get(2)?,
+            document_id: r.get(3)?,
+            source_id: r.get(4)?,
+            chunk_index: r.get(5)?,
+            heading: r.get(6)?,
+            content: r.get(7)?,
+            word_count: r.get(8)?,
+        },
+    })
 }
 
 const SOURCE_COLUMNS: &str =
