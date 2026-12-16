@@ -3,6 +3,8 @@
 //! This crate has no writer: it opens SQLite read-only and Tantivy through an `IndexReader`.
 
 use std::collections::HashMap;
+use std::fs::{File, TryLockError};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 
@@ -72,10 +74,8 @@ pub struct DocumentPage {
 
 struct Fields {
     chunk_id: Field,
-    document_id: Field,
     source_id: Field,
     title: Field,
-    url: Field,
     heading: Field,
     content: Field,
 }
@@ -83,6 +83,7 @@ struct Fields {
 pub struct SearchService {
     // rusqlite connections are not Sync; one mutex keeps the service shareable across threads.
     db: Mutex<Db>,
+    data_dir: PathBuf,
     index: Index,
     reader: IndexReader,
     loaded_generation: AtomicU64,
@@ -128,15 +129,14 @@ impl SearchService {
         let field = |n: &str| schema.get_field(n).map_err(unavailable);
         let f = Fields {
             chunk_id: field("chunk_id")?,
-            document_id: field("document_id")?,
             source_id: field("source_id")?,
             title: field("title")?,
-            url: field("url")?,
             heading: field("heading")?,
             content: field("content")?,
         };
         Ok(Self {
             db: Mutex::new(db),
+            data_dir: cfg.data_dir.clone(),
             index,
             reader,
             loaded_generation: AtomicU64::new(generation),
@@ -157,6 +157,11 @@ impl SearchService {
     /// Reload the reader when a writer has committed a newer generation (§6.4). If the reload
     /// fails, keep serving the previous reader and retry on the next search.
     fn refresh_reader(&self) -> Result<()> {
+        // A journal entry left behind by a dead writer means Tantivy and SQLite may disagree:
+        // ask for recovery rather than serve that (§6.5). A live writer's entry is normal.
+        if !self.db().incomplete_operations()?.is_empty() && !writer_running(&self.data_dir)? {
+            return Err(RefDeskError::RecoveryRequired);
+        }
         let current = self.db().generation()?;
         if current > self.loaded_generation.load(Ordering::Acquire) {
             match self.reader.reload() {
@@ -223,6 +228,10 @@ impl SearchService {
             SnippetGenerator::create(&searcher, &*query, f.content).map_err(search_failed)?;
         snippets.set_max_num_chars(self.snippet_chars);
 
+        // Tantivy only picks and ranks chunks; every field returned comes from SQLite, the
+        // canonical store. A hit SQLite doesn't have yet (a writer between its Tantivy and
+        // SQLite commits) is skipped, so results always agree with `get_chunk`.
+        let db = self.db();
         let mut per_doc: HashMap<String, usize> = HashMap::new();
         let mut results = Vec::with_capacity(limit);
         for (score, addr) in hits {
@@ -230,33 +239,29 @@ impl SearchService {
                 break;
             }
             let d: TantivyDocument = searcher.doc(addr).map_err(search_failed)?;
-            let get = |field| {
-                d.get_first(field)
-                    .and_then(|v| v.as_str())
-                    .unwrap_or_default()
-                    .to_string()
-            };
-            let (document_id, chunk_id) = (get(f.document_id), get(f.chunk_id));
-            if document_id.is_empty() || chunk_id.is_empty() {
-                // Every result must carry both IDs; a gap means the index and schema drifted.
+            let Some(chunk_id) = d.get_first(f.chunk_id).and_then(|v| v.as_str()) else {
                 return Err(unavailable(
-                    "index entry without chunk_id/document_id; run `refdesk doctor --repair`",
+                    "index entry without chunk_id; run `refdesk doctor --repair`",
                 ));
-            }
-            let seen = per_doc.entry(document_id.clone()).or_default();
+            };
+            let row = match db.get_chunk(chunk_id) {
+                Ok(row) => row,
+                Err(RefDeskError::ChunkNotFound(_)) => continue,
+                Err(e) => return Err(e),
+            };
+            let seen = per_doc.entry(row.chunk.document_id.clone()).or_default();
             if *seen >= self.per_document {
                 continue;
             }
             *seen += 1;
-            let heading = get(f.heading);
             results.push(SearchResult {
-                document_id,
-                chunk_id,
-                source_id: get(f.source_id),
-                title: get(f.title),
-                url: get(f.url),
-                heading: (!heading.is_empty()).then_some(heading),
-                snippet: snippet(&snippets, &get(f.content), self.snippet_chars),
+                snippet: snippet(&snippets, &row.chunk.content, self.snippet_chars),
+                document_id: row.chunk.document_id,
+                chunk_id: row.chunk.id,
+                source_id: row.chunk.source_id,
+                title: row.title,
+                url: row.url,
+                heading: row.chunk.heading,
                 score,
             });
         }
@@ -311,6 +316,23 @@ impl SearchService {
             truncated,
             next_offset: truncated.then_some(offset + returned_chars),
         })
+    }
+}
+
+/// Whether an index/refresh/remove currently holds the writer lock. Probes with a shared
+/// lock, released at once; it never creates the lock file.
+// ponytail: a writer starting during the microsecond probe gets "another process is modifying"
+// and must retry; only reachable when a dead writer's journal entry is already pending.
+fn writer_running(data_dir: &std::path::Path) -> Result<bool> {
+    let file = match File::open(data_dir.join("locks").join("writer.lock")) {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+        Err(e) => return Err(e.into()),
+    };
+    match file.try_lock_shared() {
+        Ok(()) => Ok(false),
+        Err(TryLockError::WouldBlock) => Ok(true),
+        Err(TryLockError::Error(e)) => Err(e.into()),
     }
 }
 

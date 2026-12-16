@@ -2,7 +2,7 @@ use std::time::Instant;
 
 use refdesk_core::{Document, DocumentChunk, SourceStatus, content_hash, stable_id};
 use refdesk_indexer::{WriterLock, entry, open_or_create, open_writer};
-use refdesk_storage::SourceCommit;
+use refdesk_storage::{OpStatus, SourceCommit};
 
 use super::*;
 
@@ -89,6 +89,8 @@ impl Fixture {
             },
         )
         .unwrap();
+        db.set_operation_status(&op, OpStatus::Completed, None)
+            .unwrap();
     }
 
     fn service(&self) -> SearchService {
@@ -300,4 +302,54 @@ fn char_slice_never_splits_chars() {
     assert_eq!(char_slice("a😀b", 1, 10), ("😀b", 2));
     assert_eq!(char_slice("abc", 3, 2), ("", 0));
     assert_eq!(char_slice("abc", 9, 2), ("", 0));
+}
+
+#[test]
+fn a_dead_writers_journal_entry_requires_recovery() {
+    let fx = Fixture::new(&[("Alpha", &[("", "shared term")])]);
+    let db = Db::open(&fx.cfg.data_dir.join("metadata.db"), 5000).unwrap();
+    db.start_operation("refresh", Some(&fx.src)).unwrap(); // never finished, no lock holder
+    let s = fx.service();
+    assert!(matches!(
+        s.search("shared", None, None),
+        Err(RefDeskError::RecoveryRequired)
+    ));
+    // The same entry while a writer holds the lock is just an index run in progress.
+    let _lock = WriterLock::acquire(&fx.cfg.data_dir).unwrap();
+    assert_eq!(s.search("shared", None, None).unwrap().total_results, 1);
+}
+
+#[test]
+fn chunks_committed_to_tantivy_but_not_sqlite_are_not_served() {
+    let fx = Fixture::new(&[("Alpha", &[("", "shared term")])]);
+    // A writer mid-operation: Tantivy committed, SQLite not yet.
+    let lock = WriterLock::acquire(&fx.cfg.data_dir).unwrap();
+    let db = Db::open(&fx.cfg.data_dir.join("metadata.db"), 5000).unwrap();
+    db.start_operation("refresh", Some(&fx.src)).unwrap();
+    let index = open_or_create(&fx.cfg.data_dir.join("index")).unwrap();
+    let mut writer = open_writer(&index, &lock).unwrap();
+    let ghost = DocumentChunk {
+        id: "chk_ghost".into(),
+        document_id: "doc_ghost".into(),
+        source_id: fx.src.clone(),
+        chunk_index: 0,
+        heading: None,
+        content: "ghost shared".into(),
+        word_count: 2,
+    };
+    writer
+        .add_document(entry(
+            &index.schema(),
+            "https://docs.test/g",
+            "Ghost",
+            &ghost,
+        ))
+        .unwrap();
+    writer.commit().unwrap();
+
+    let s = fx.service(); // opens the newest Tantivy commit, ghost included
+    assert_eq!(s.search("ghost", None, None).unwrap().total_results, 0);
+    let r = s.search("shared", None, None).unwrap();
+    assert_eq!(r.total_results, 1);
+    assert_eq!(r.results[0].title, "Alpha");
 }
