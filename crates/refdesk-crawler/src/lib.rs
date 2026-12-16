@@ -2,8 +2,9 @@
 //! `Fetcher`. Output is a stream of [`CrawlEvent`]s; extraction and storage come later.
 
 mod guard;
-#[cfg(test)]
-mod test_server;
+/// Local HTTP server for tests in this and downstream crates (`test-server` feature).
+#[cfg(any(test, feature = "test-server"))]
+pub mod test_server;
 
 use std::collections::{HashSet, VecDeque};
 use std::time::Duration;
@@ -35,6 +36,9 @@ pub enum CrawlEvent {
     Error {
         url: String,
         message: String,
+        /// HTTP 404/410 or redirected out of scope: the page is gone, so refresh may
+        /// delete it even after a partial crawl (§12.4). Other failures keep the document.
+        gone: bool,
     },
 }
 
@@ -116,20 +120,27 @@ impl<F: FnMut(CrawlEvent) -> Result<()>> Crawl<'_, F> {
     ) -> Result<()> {
         let f = match res {
             Ok(f) if (200..300).contains(&f.status) => f,
-            Ok(f) => return self.fail(&url, format!("HTTP {}", f.status)),
+            Ok(f) => {
+                let gone = matches!(f.status, 404 | 410);
+                return self.fail(&url, format!("HTTP {}", f.status), gone);
+            }
             // The seed page itself not being HTML is an error; elsewhere it's just a skip.
-            Err(FetchError::Unsupported(m)) if depth == 0 => return self.fail(&url, m),
+            Err(FetchError::Unsupported(m)) if depth == 0 => return self.fail(&url, m, false),
             Err(FetchError::Unsupported(m)) => {
                 tracing::debug!("skipped {m}");
                 return Ok(());
             }
-            Err(e) => return self.fail(&url, e.to_string()),
+            Err(e) => return self.fail(&url, e.to_string(), false),
         };
         let final_url = normalize(None, f.url.as_str()).unwrap_or_else(|_| url.clone());
         if final_url != url {
             // Redirects may only stay on the host (guard); the page itself must be in scope.
             if !self.scope.contains(&final_url) {
-                return self.fail(&url, format!("redirected outside the source: {final_url}"));
+                return self.fail(
+                    &url,
+                    format!("redirected outside the source: {final_url}"),
+                    true,
+                );
             }
             if self.seen.len() >= self.cfg.max_pages as usize
                 || !self.seen.insert(final_url.to_string())
@@ -153,12 +164,13 @@ impl<F: FnMut(CrawlEvent) -> Result<()>> Crawl<'_, F> {
         }))
     }
 
-    fn fail(&mut self, url: &Url, message: String) -> Result<()> {
+    fn fail(&mut self, url: &Url, message: String, gone: bool) -> Result<()> {
         tracing::warn!(url = %url, "crawl error: {message}");
         self.stats.failed += 1;
         (self.sink)(CrawlEvent::Error {
             url: url.to_string(),
             message,
+            gone,
         })
     }
 
@@ -195,6 +207,7 @@ impl<F: FnMut(CrawlEvent) -> Result<()>> Crawl<'_, F> {
         self.fail(
             &url,
             format!("robots.txt unavailable ({problem}); nothing crawled"),
+            false,
         )
     }
 
@@ -353,7 +366,7 @@ mod tests {
         let stats = crawl(&cfg(), &url(&format!("{}/docs/", srv.base)), LOCAL, |e| {
             match e {
                 CrawlEvent::Page(p) => pages.push(p.url.path().to_string()),
-                CrawlEvent::Error { url, message } => errors.push((url, message)),
+                CrawlEvent::Error { url, message, .. } => errors.push((url, message)),
             }
             Ok(())
         })

@@ -1,4 +1,4 @@
-//! Shared data model (spec §7). Document/chunk/search types arrive with the phases that use them.
+//! Shared data model (spec §7). Search types arrive with the phase that uses them.
 
 use std::fmt;
 use std::str::FromStr;
@@ -55,6 +55,33 @@ impl FromStr for SourceStatus {
         .find(|v| v.as_str() == s)
         .ok_or_else(|| format!("unknown source status: {s}"))
     }
+}
+
+/// One crawled page's normalized content (§7.2). Timestamps are set by SQLite on write.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Document {
+    /// `stable_id("doc", [source_id, canonical_url])`
+    pub id: String,
+    pub source_id: String,
+    pub url: String,
+    pub title: String,
+    pub content: String,
+    pub content_hash: String,
+    pub indexed_at: Option<String>,
+    pub updated_at: String,
+}
+
+/// One searchable piece of a document (§7.3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocumentChunk {
+    /// `stable_id("chk", [document_id, chunk_index])`
+    pub id: String,
+    pub document_id: String,
+    pub source_id: String,
+    pub chunk_index: u32,
+    pub heading: Option<String>,
+    pub content: String,
+    pub word_count: u32,
 }
 
 /// Outcome of one crawl run (`crawl_runs.status`, spec §9.4).
