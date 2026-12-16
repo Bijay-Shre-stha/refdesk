@@ -126,7 +126,24 @@ impl Store {
         let base = Url::parse(&source.base_url)
             .map_err(|e| RefDeskError::InvalidUrl(format!("{}: {e}", source.base_url)))?;
         let op = self.db.start_operation(mode.as_str(), Some(source_id))?;
+        // Any failure from here on closes the op: nothing has reached either store yet.
+        self.plan(cfg, &base, source_id, mode, policy, op.clone())
+            .inspect_err(|e| {
+                let _ = self
+                    .db
+                    .set_operation_status(&op, OpStatus::Failed, Some(&e.to_string()));
+            })
+    }
 
+    fn plan(
+        &self,
+        cfg: &Config,
+        base: &Url,
+        source_id: &str,
+        mode: Mode,
+        policy: NetworkPolicy,
+        op: String,
+    ) -> Result<Plan> {
         tracing::info!(source = source_id, "Starting crawl");
         let run = self.db.start_crawl_run(source_id)?;
         let mut pages = Vec::new();
@@ -137,7 +154,7 @@ impl Store {
             .build()
             .map_err(RefDeskError::from)
             .and_then(|rt| {
-                rt.block_on(crawl(&cfg.crawler, &base, policy, |event| match event {
+                rt.block_on(crawl(&cfg.crawler, base, policy, |event| match event {
                     CrawlEvent::Page(p) => {
                         pages.push(build_document(source_id, &p, &cfg.chunking));
                         Ok(())
@@ -154,17 +171,10 @@ impl Store {
                     }
                 }))
             });
-        let stats = match crawled {
-            Ok(stats) => stats,
-            Err(e) => {
-                // Never leave the run `running` or the op open: nothing reached the index.
-                let _ = self.db.finish_crawl_run(&run, &CrawlStats::default());
-                let _ = self
-                    .db
-                    .set_operation_status(&op, OpStatus::Failed, Some(&e.to_string()));
-                return Err(e);
-            }
-        };
+        // Never leave the run `running`; the caller closes the op on error.
+        let stats = crawled.inspect_err(|_| {
+            let _ = self.db.finish_crawl_run(&run, &CrawlStats::default());
+        })?;
         self.db.finish_crawl_run(&run, &stats)?;
         tracing::info!(count = stats.discovered, "Discovered pages");
         tracing::info!(documents = pages.len(), "Extraction completed");
@@ -605,6 +615,20 @@ mod tests {
                 "steps={steps}"
             );
         }
+    }
+
+    #[test]
+    fn db_error_after_crawl_closes_the_op() {
+        let (dir, cfg, _site, src) = setup();
+        let store = Store::open(&cfg).unwrap();
+        rusqlite::Connection::open(dir.path().join("metadata.db"))
+            .unwrap()
+            .execute_batch(
+                "CREATE TRIGGER boom BEFORE UPDATE ON crawl_runs BEGIN SELECT RAISE(ABORT, 'boom'); END;",
+            )
+            .unwrap();
+        assert!(store.sync(&cfg, &src, Mode::Index, LOCAL).is_err());
+        assert!(store.db.incomplete_operations().unwrap().is_empty());
     }
 
     #[test]

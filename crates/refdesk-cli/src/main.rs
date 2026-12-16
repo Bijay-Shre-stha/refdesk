@@ -174,6 +174,9 @@ fn sync(cfg: &Config, source_id: &str, mode: Mode) -> Result<()> {
         println!(
             "Some pages failed; see `refdesk status {source_id}`. Run `refdesk refresh {source_id}` to retry."
         );
+        // Exit 2 = partial (committed, but incomplete), distinct from 1 = error, for scripts.
+        drop(store); // release the writer lock before exiting
+        std::process::exit(2);
     }
     Ok(())
 }

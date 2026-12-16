@@ -420,18 +420,24 @@ impl Db {
     /// stable order. Recovery rebuilds Tantivy from this.
     // ponytail: loads the whole scope into memory; stream it if sources reach millions of chunks.
     pub fn index_rows(&self, source_id: Option<&str>) -> Result<Vec<IndexRow>> {
+        // Two statements, not `?1 IS NULL OR ...`, so the scoped one can use idx_chunks_source.
+        let filter = if source_id.is_some() {
+            "WHERE c.source_id = ?1"
+        } else {
+            ""
+        };
         let mut stmt = self
             .conn
-            .prepare_cached(
+            .prepare_cached(&format!(
                 "SELECT d.url, d.title, c.id, c.document_id, c.source_id, c.chunk_index,
                         c.heading, c.content, c.word_count
                  FROM chunks c JOIN documents d ON d.id = c.document_id
-                 WHERE ?1 IS NULL OR c.source_id = ?1
-                 ORDER BY c.document_id, c.chunk_index",
-            )
+                 {filter}
+                 ORDER BY c.document_id, c.chunk_index"
+            ))
             .map_err(db)?;
         let rows = stmt
-            .query_map([source_id], |r| {
+            .query_map(rusqlite::params_from_iter(source_id), |r| {
                 Ok(IndexRow {
                     url: r.get(0)?,
                     title: r.get(1)?,

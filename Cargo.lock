@@ -1717,6 +1717,7 @@ dependencies = [
  "refdesk-crawler",
  "refdesk-extractor",
  "refdesk-storage",
+ "rusqlite",
  "tantivy",
  "tempfile",
  "tokio",
