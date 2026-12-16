@@ -52,14 +52,15 @@ The workspace has one crate per stage: `discovery` → `crawler` → `extractor`
 
 ## Installation
 
-You need a Rust toolchain (stable).
+**Prebuilt binary:** download the archive for your platform from the [latest release](https://github.com/Bijay-Shre-stha/refdesk/releases/latest): Windows (x86_64), Linux (x86_64), macOS (Apple silicon and Intel). Unpack it, put `refdesk` (or `refdesk.exe`) on your `PATH`, and check it against `SHA256SUMS.txt`.
+
+**From source**, with a stable Rust toolchain:
 
 ```bash
 cargo install --git https://github.com/Bijay-Shre-stha/refdesk refdesk-cli
-refdesk version
 ```
 
-This installs the `refdesk` binary into `~/.cargo/bin`.
+This installs `refdesk` into `~/.cargo/bin`. Either way, check it with `refdesk version`.
 
 ## Quick start
 
