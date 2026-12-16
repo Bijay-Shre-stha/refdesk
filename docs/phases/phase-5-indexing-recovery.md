@@ -24,4 +24,4 @@
 - [x] Partial-refresh test: an unreachable page is **not** deleted.
 - [x] Crash-injection tests at each step → recovery leaves both stores consistent.
 - [x] After `remove`, the source's content is gone from both stores.
-- [ ] Commit-and-push checkpoint.
+- [x] Commit-and-push checkpoint.
