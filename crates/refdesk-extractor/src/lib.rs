@@ -186,7 +186,12 @@ fn render_blocks(el: ElementRef, out: &mut Vec<String>) {
 fn flush(para: &mut String, out: &mut Vec<String>) {
     let s = collapse(para);
     if !s.is_empty() {
-        out.push(s);
+        // Plain text starting with `#` would read as a heading (and become the title).
+        out.push(if s.starts_with('#') {
+            format!("\\{s}")
+        } else {
+            s
+        });
     }
     para.clear();
 }
@@ -237,11 +242,12 @@ fn inline(el: ElementRef, s: &mut String) {
         "code" => {
             let text = collapse(&el.text().collect::<String>());
             if !text.is_empty() {
-                // A span containing backticks needs a longer delimiter (CommonMark).
+                // The delimiter must be longer than any backtick run inside (CommonMark).
+                let tick = "`".repeat(longest_backtick_run(&text) + 1);
                 if text.contains('`') {
-                    s.push_str(&format!("`` {text} ``"));
+                    s.push_str(&format!("{tick} {text} {tick}"));
                 } else {
-                    s.push_str(&format!("`{text}`"));
+                    s.push_str(&format!("{tick}{text}{tick}"));
                 }
             }
         }
@@ -277,13 +283,23 @@ fn inline_children(el: ElementRef, s: &mut String) {
             Node::Text(t) => s.push_str(t),
             Node::Element(_) => {
                 let c = ElementRef::wrap(child).expect("element node");
-                if !is_noise(c) {
+                if is_noise(c) {
+                } else if INLINE.contains(&c.value().name()) {
                     inline(c, s);
+                } else {
+                    // A block flattened into inline text must not glue words together.
+                    s.push(' ');
+                    inline(c, s);
+                    s.push(' ');
                 }
             }
             _ => {}
         }
     }
+}
+
+fn longest_backtick_run(s: &str) -> usize {
+    s.split(|c| c != '`').map(str::len).max().unwrap_or(0)
 }
 
 /// Fenced code block; the language comes from the first `language-x` class on the `pre`
@@ -305,8 +321,7 @@ fn code_block(pre: ElementRef) -> Option<String> {
         return None;
     }
     // The fence must be longer than any backtick run inside the code.
-    let longest = code.split(|c| c != '`').map(str::len).max().unwrap_or(0);
-    let fence = "`".repeat(longest.max(2) + 1);
+    let fence = "`".repeat(longest_backtick_run(code).max(2) + 1);
     Some(format!("{fence}{lang}\n{code}\n{fence}"))
 }
 
@@ -348,7 +363,7 @@ fn list(el: ElementRef, out: &mut Vec<String>) {
         } else {
             "- ".to_string()
         };
-        n += 1;
+        n = n.saturating_add(1);
         let pad = " ".repeat(marker.len());
         let lines: Vec<String> = body
             .join("\n")
@@ -368,10 +383,17 @@ fn list(el: ElementRef, out: &mut Vec<String>) {
 }
 
 fn table(el: ElementRef, out: &mut Vec<String>) {
+    // Only this table's rows: a nested table is flattened into its cell's text instead.
+    let own_row = |tr: &ElementRef| {
+        tr.ancestors()
+            .filter_map(ElementRef::wrap)
+            .find(|a| a.value().name() == "table")
+            .is_some_and(|t| t.id() == el.id())
+    };
     let rows: Vec<Vec<String>> = el
         .descendants()
         .filter_map(ElementRef::wrap)
-        .filter(|e| e.value().name() == "tr")
+        .filter(|e| e.value().name() == "tr" && own_row(e))
         .map(|tr| {
             tr.children()
                 .filter_map(ElementRef::wrap)
@@ -424,5 +446,28 @@ mod tests {
              ````rust\nfn main() {\n    println!(\"```\");\n}\n````"
         );
         assert_eq!(e.content_hash, refdesk_core::content_hash(&e.markdown));
+    }
+    /// Regressions from the PR #4 review.
+    #[test]
+    fn review_edge_cases() {
+        let md = |html: &str| extract(&format!("<main>{html}</main>")).markdown;
+        // Nested table: inner text once, inside its cell, not as an extra outer row.
+        assert_eq!(
+            md("<table><tr><td>outer<table><tr><td>inner</td></tr></table></td></tr></table>"),
+            "| outer inner |\n| --- |"
+        );
+        // Plain text starting with `#` is escaped and never becomes the title.
+        let e = extract("<title>Real</title><main><p># not a heading</p></main>");
+        assert_eq!(
+            (e.title.as_str(), e.markdown.as_str()),
+            ("Real", "# Real\n\n\\# not a heading")
+        );
+        // Inline code delimiter is longer than any backtick run inside.
+        assert_eq!(md("<p>x <code>a``b</code> y</p>"), "x ``` a``b ``` y");
+        // A huge `start` must not overflow.
+        assert_eq!(
+            md(r#"<ol start="18446744073709551615"><li>a</li><li>b</li></ol>"#),
+            "18446744073709551615. a\n18446744073709551615. b"
+        );
     }
 }

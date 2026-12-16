@@ -93,7 +93,23 @@ fn overlap_text(prev: &[String], n: usize) -> String {
 }
 
 fn is_fence(unit: &str) -> bool {
-    unit.trim_start().starts_with("```")
+    unit.lines().next().and_then(fence_open).is_some()
+}
+
+/// `(char, len)` when `line` opens a fence: 3+ backticks or tildes. A backtick fence's info
+/// string can't contain a backtick (CommonMark), so inline code like ``` a``b ``` isn't one.
+fn fence_open(line: &str) -> Option<(char, usize)> {
+    let t = line.trim_start();
+    let c = t.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let n = t.chars().take_while(|&x| x == c).count();
+    // `c` is ASCII, so `n` chars are `n` bytes.
+    (n >= 3 && !(c == '`' && t[n..].contains('`'))).then_some((c, n))
+}
+
+/// A closing fence: only the fence char, at least as many as the opener.
+fn fence_closes(line: &str, (c, n): (char, usize)) -> bool {
+    let t = line.trim();
+    t.len() >= n && t.chars().all(|x| x == c)
 }
 
 fn heading(line: &str) -> Option<String> {
@@ -110,7 +126,7 @@ type Section = (Option<String>, Vec<String>);
 fn sections(md: &str) -> Vec<Section> {
     let mut secs: Vec<Section> = vec![(None, Vec::new())];
     let mut buf: Vec<&str> = Vec::new();
-    let mut fence: Option<usize> = None; // backtick count of the open fence
+    let mut fence: Option<(char, usize)> = None; // the open fence
 
     fn flush(buf: &mut Vec<&str>, secs: &mut [Section]) {
         if !buf.is_empty() {
@@ -120,20 +136,19 @@ fn sections(md: &str) -> Vec<Section> {
     }
 
     for line in md.lines() {
-        let t = line.trim();
-        if let Some(n) = fence {
+        if let Some(f) = fence {
             buf.push(line);
-            if t.len() >= n && t.bytes().all(|b| b == b'`') {
+            if fence_closes(line, f) {
                 fence = None;
                 flush(&mut buf, &mut secs);
             }
             continue;
         }
-        if t.starts_with("```") {
+        if let Some(f) = fence_open(line) {
             flush(&mut buf, &mut secs);
-            fence = Some(t.bytes().take_while(|&b| b == b'`').count());
+            fence = Some(f);
             buf.push(line);
-        } else if t.is_empty() {
+        } else if line.trim().is_empty() {
             flush(&mut buf, &mut secs);
         } else if let Some(h) = heading(line) {
             flush(&mut buf, &mut secs);
@@ -154,8 +169,9 @@ fn sections(md: &str) -> Vec<Section> {
     secs
 }
 
-/// Splits a unit over `limit` words: code at line boundaries (each piece re-fenced),
-/// prose at word boundaries.
+/// Splits a unit over `limit` words: code at line boundaries (each piece re-fenced; a single
+/// line over the budget is split at whitespace, the only way to respect `max`), prose at
+/// word boundaries.
 fn split_unit(unit: String, limit: usize) -> Vec<String> {
     if word_count(&unit) <= limit {
         return vec![unit];
@@ -166,33 +182,36 @@ fn split_unit(unit: String, limit: usize) -> Vec<String> {
     }
     let lines: Vec<&str> = unit.lines().collect();
     let open = lines[0];
-    let ticks = open.trim_start().bytes().take_while(|&b| b == b'`').count();
-    let marker = &open.trim_start()[..ticks];
-    let closed = lines.len() > 1 && lines[lines.len() - 1].trim() == marker;
+    let f = fence_open(open).expect("is_fence checked");
+    let marker = f.0.to_string().repeat(f.1);
+    let closed = lines.len() > 1 && fence_closes(lines[lines.len() - 1], f);
     let body = &lines[1..if closed { lines.len() - 1 } else { lines.len() }];
     // Fence lines cost a word each ("```rust", "```").
     let budget = limit.saturating_sub(2).max(1);
 
-    let mut pieces = Vec::new();
+    let mut pieces: Vec<String> = Vec::new();
     let mut cur: Vec<&str> = Vec::new();
     let mut n = 0;
     for &l in body {
         let w = word_count(l);
-        // ponytail: a single line over budget stays whole (never split mid-line), so that
-        // piece can exceed `max`.
         if !cur.is_empty() && n + w > budget {
-            pieces.push(std::mem::take(&mut cur));
+            pieces.push(std::mem::take(&mut cur).join("\n"));
             n = 0;
+        }
+        if w > budget {
+            let words: Vec<&str> = l.split_whitespace().collect();
+            pieces.extend(words.chunks(budget).map(|c| c.join(" ")));
+            continue;
         }
         cur.push(l);
         n += w;
     }
     if !cur.is_empty() {
-        pieces.push(cur);
+        pieces.push(cur.join("\n"));
     }
     pieces
         .into_iter()
-        .map(|p| format!("{open}\n{}\n{marker}", p.join("\n")))
+        .map(|p| format!("{open}\n{p}\n{marker}"))
         .collect()
 }
 
@@ -293,6 +312,32 @@ mod tests {
         // `#` lines inside code are not headings.
         let md = "# Shell\n\n```bash\n# install\nnpm i\n```";
         assert_eq!(chunk(md, &cfg()).len(), 1);
+    }
+
+    /// Regressions from the PR #4 review.
+    #[test]
+    fn fence_edge_cases() {
+        // Tilde fences are code: `#` inside is not a heading, blank lines don't split it.
+        let c = chunk("# T\n\n~~~\n# comment\n\nx\n~~~", &cfg());
+        assert_eq!(c.len(), 1);
+        assert!(c[0].content.ends_with("~~~\n# comment\n\nx\n~~~"));
+        // Inline code with a backtick run is a paragraph, not a fence opener.
+        let c = chunk("``` a``b ``` text\n\n# Next\n\nbody", &cfg());
+        assert_eq!(c.len(), 2);
+        // An oversized fence closed by a longer run splits into balanced pieces.
+        let body: Vec<String> = (0..200).map(|i| format!("let x{i} = {i};")).collect();
+        let md = format!("```\n{}\n````", body.join("\n"));
+        for c in chunk(&md, &cfg()) {
+            let fences = c.content.lines().filter(|l| l.starts_with("```")).count();
+            assert_eq!(fences % 2, 0, "{}", c.content);
+            assert!(!c.content.contains("````"), "closer kept as code");
+        }
+        // A single line longer than the limit is split so no chunk exceeds `max`.
+        let md = format!("```\n{}\n```", vec!["w"; 1200].join(" "));
+        let c = chunk(&md, &cfg());
+        assert!(c.iter().all(|c| c.word_count <= 500));
+        let words = c.iter().flat_map(|c| c.content.split_whitespace());
+        assert_eq!(words.filter(|w| *w == "w").count(), 1200, "no word lost");
     }
 
     #[test]
