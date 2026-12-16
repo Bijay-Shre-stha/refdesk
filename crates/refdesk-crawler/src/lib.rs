@@ -346,11 +346,13 @@ mod tests {
                 "/docs/sneaky",
                 "http://example.invalid/ext",
                 "/docs-other",
+                "/docs/b/", // redirects to /docs/b: fetched once, indexed once
             ]),
             "/docs/a" => page(&["/docs/a/deep1"]),
             "/docs/a/deep1" => page(&["/docs/a/deep1/deep2"]),
             "/docs/b" | "/docs/c" | "/docs/a/deep1/deep2" => page(&[]),
             "/docs/old" => Resp::redirect(&format!("{b}/docs/c")),
+            "/docs/b/" => Resp::redirect(&format!("{b}/docs/b")),
             "/docs/sneaky" => Resp::redirect(&format!("{b}/docs/private/y")),
             "/docs/logo.png" => Resp::new(200, "image/png", "PNG"),
             _ => Resp::status(404),
@@ -398,10 +400,16 @@ mod tests {
                 "{never} fetched: {hits:?}"
             );
         }
-        // Each URL is requested once; /docs/c twice only because /docs/old redirects there.
+        // Each URL is requested once; /docs/c and /docs/b twice only because /docs/old and
+        // /docs/b/ redirect there (the page itself is still indexed once, see `pages`).
         for h in &hits {
             let n = hits.iter().filter(|x| *x == h).count();
-            assert_eq!(n, if h == "/docs/c" { 2 } else { 1 }, "{h}: {hits:?}");
+            let want = if h == "/docs/c" || h == "/docs/b" {
+                2
+            } else {
+                1
+            };
+            assert_eq!(n, want, "{h}: {hits:?}");
         }
         assert_eq!(hits[0], "/robots.txt", "robots.txt comes first");
     }

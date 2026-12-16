@@ -46,7 +46,7 @@ jobs:
       - name: check refdesk-mcp dependency tree
         shell: bash
         run: |
-          deps=$(cargo tree -p refdesk-mcp -e normal --prefix none)
+          deps=$(cargo tree -p refdesk-mcp -e normal --all-features --prefix none)
           if grep -E '^refdesk-(indexer|crawler) ' <<<"$deps"; then
             echo "refdesk-mcp must not depend on refdesk-indexer or refdesk-crawler"
             exit 1

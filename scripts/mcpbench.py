@@ -3,6 +3,7 @@
 usage: python scripts/mcpbench.py <tool-name> <args-json-template> -- <server command...>
   args template: JSON with "{q}" where the query goes, e.g. '{"query": "{q}"}'
   --list-tools: print the server's tools and exit
+  --self-test: check the result counting and exit
 """
 import json, statistics, subprocess, sys, threading, time
 
@@ -68,9 +69,15 @@ class Server:
         try:
             proc = psutil.Process(self.p.pid)
             procs = [proc] + proc.children(recursive=True)
-            return sum(x.memory_info().rss for x in procs if x.is_running())
         except psutil.NoSuchProcess:
             return 0
+        total = 0
+        for x in procs:  # a child may exit mid-sum: skip it, keep the rest
+            try:
+                total += x.memory_info().rss
+            except psutil.NoSuchProcess:
+                pass
+        return total
 
     def close(self):
         try:
@@ -90,6 +97,14 @@ def pct(xs, p):
 def main():
     argv = sys.argv[1:]
     cmd = argv[argv.index("--") + 1:]
+    if "--self-test" in argv:
+        assert has_results({"structuredContent": {"results": [{"chunk_id": "c"}]}})
+        assert not has_results({"structuredContent": {"results": []}})
+        assert has_results({"content": [{"type": "text", "text": "## Ownership ..."}]})
+        assert not has_results({"content": [{"type": "text", "text": "No results found."}]})
+        assert not has_results({"content": []})
+        print("self-test ok")
+        return
     if "--list-tools" in argv:
         s = Server(cmd)
         print(json.dumps(s.handshake(), indent=1))
@@ -101,11 +116,28 @@ def main():
     for _ in range(10):
         t = time.perf_counter()
         s = Server(cmd)
-        s.handshake()
-        starts.append((time.perf_counter() - t) * 1000)
-        s.close()
+        try:
+            s.handshake()
+            starts.append((time.perf_counter() - t) * 1000)
+        finally:
+            s.close()
 
     s = Server(cmd)
+    try:
+        run(s, tool, template, starts)
+    finally:
+        s.close()
+
+
+def has_results(r):
+    """True when a search reply holds at least one hit, not just a reply."""
+    if "structuredContent" in r:
+        return bool(r["structuredContent"].get("results"))
+    text = " ".join(c.get("text", "") for c in r.get("content", []))
+    return bool(text.strip()) and "no results" not in text.lower()
+
+
+def run(s, tool, template, starts):
     s.handshake()
     time.sleep(5)
     idle = s.rss()
@@ -119,24 +151,11 @@ def main():
 
     sampler = threading.Thread(target=sample, daemon=True)
     sampler.start()
-
-    def search(q):
-        args = json.loads(template.replace("{q}", q.replace('"', '\\"')))
-        r = s.request("tools/call", {"name": tool, "arguments": args})
-        if r.get("isError"):
-            raise RuntimeError(f"tool error for {q!r}: {r['content'][0]['text'][:200]}")
-        return r
-
-    hits = sum(1 for q in QUERIES if search(q))  # warm-up pass
-    lat = []
-    for _ in range(10):
-        for q in QUERIES:
-            t = time.perf_counter()
-            search(q)
-            lat.append((time.perf_counter() - t) * 1000)
-    stop.set()
-    sampler.join()
-    s.close()
+    try:
+        lat, hits = queries(s, tool, template)
+    finally:
+        stop.set()
+        sampler.join()
 
     print(json.dumps({
         "cold_start_ms_median": round(statistics.median(starts), 1),
@@ -146,8 +165,26 @@ def main():
         "query_p50_ms": round(pct(lat, 50), 2),
         "query_p95_ms": round(pct(lat, 95), 2),
         "queries": len(lat),
-        "warmup_ok": hits,
+        "queries_with_results": f"{hits}/{len(QUERIES)}",
     }, indent=1))
+
+
+def queries(s, tool, template):
+    def search(q):
+        args = json.loads(template.replace("{q}", q.replace('"', '\\"')))
+        r = s.request("tools/call", {"name": tool, "arguments": args})
+        if r.get("isError"):
+            raise RuntimeError(f"tool error for {q!r}: {r['content'][0]['text'][:200]}")
+        return r
+
+    hits = sum(1 for q in QUERIES if has_results(search(q)))  # warm-up pass
+    lat = []
+    for _ in range(10):
+        for q in QUERIES:
+            t = time.perf_counter()
+            search(q)
+            lat.append((time.perf_counter() - t) * 1000)
+    return lat, hits
 
 
 if __name__ == "__main__":

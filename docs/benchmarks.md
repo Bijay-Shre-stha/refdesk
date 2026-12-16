@@ -105,4 +105,5 @@ Versions: RefDesk 0.1.0 (release build), docs-mcp-server 3.6.1 on Node 24.21.0.
 Notes:
 - RefDesk's first of the 10 cold starts took 2.2 s, most likely an antivirus scan of a new executable; the median leaves it out.
 - Index time depends mostly on the network and each tool's request pacing, so treat it as indicative.
+- Both tools returned results for all 20 queries (`queries_with_results: 20/20`). A second run with the same setup landed in the same range (RefDesk p50 1.0 ms, docs-mcp-server 24.9 ms); the table keeps the first run.
 - docs-mcp-server's index is slightly smaller. RefDesk stores both the full document text (SQLite) and a search index (Tantivy).
