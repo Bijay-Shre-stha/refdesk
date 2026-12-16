@@ -3,6 +3,9 @@ name = "refdesk-indexer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Tantivy indexing, writer lock and crash recovery for RefDesk."
+repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 refdesk-chunker = { version = "0.1.0", path = "../refdesk-chunker" }

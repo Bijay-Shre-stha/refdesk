@@ -35,7 +35,7 @@ Measure through the MCP protocol (stdio, JSON-RPC), not through internal APIs, s
 ## How to run (RefDesk)
 
 ```bash
-cargo build --release -p refdesk-cli
+cargo build --release -p refdesk
 D=$(mktemp -d)
 target/release/refdesk --data-dir "$D" add https://doc.rust-lang.org/book/
 time target/release/refdesk --data-dir "$D" index <source-id>     # index time

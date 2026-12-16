@@ -33,7 +33,7 @@ jobs:
       - name: test
         run: cargo test --all-targets
       - name: release build
-        run: cargo build --release -p refdesk-cli
+        run: cargo build --release -p refdesk
 
   read-only-mcp:
     # The MCP server must not be able to write or crawl (spec §6.1, §11.1): it may not

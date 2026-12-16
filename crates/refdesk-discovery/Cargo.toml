@@ -3,6 +3,9 @@ name = "refdesk-discovery"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "URL normalization, crawl scope, sitemap, link and robots.txt parsing for RefDesk."
+repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 roxmltree = "0.21.3"

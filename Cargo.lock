@@ -1782,14 +1782,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "refdesk-chunker"
-version = "0.1.0"
-dependencies = [
- "refdesk-core",
-]
-
-[[package]]
-name = "refdesk-cli"
+name = "refdesk"
 version = "0.1.0"
 dependencies = [
  "anyhow",
@@ -1805,6 +1798,13 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "url",
+]
+
+[[package]]
+name = "refdesk-chunker"
+version = "0.1.0"
+dependencies = [
+ "refdesk-core",
 ]
 
 [[package]]

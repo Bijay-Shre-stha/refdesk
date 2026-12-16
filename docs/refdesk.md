@@ -1838,7 +1838,7 @@ The name has not yet been verified as available.
 |---|---|
 | Project | RefDesk |
 | CLI | `refdesk` |
-| Main Cargo package | `refdesk-cli` |
+| Main Cargo package | `refdesk` (directory `crates/refdesk-cli`) |
 | Core crate | `refdesk-core` |
 | Config directory | `~/.refdesk/` |
 | Config file | `config.toml` |

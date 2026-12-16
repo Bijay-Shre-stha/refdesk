@@ -3,6 +3,9 @@ name = "refdesk-chunker"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Deterministic Markdown chunking for RefDesk."
+repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 refdesk-core = { version = "0.1.0", path = "../refdesk-core" }

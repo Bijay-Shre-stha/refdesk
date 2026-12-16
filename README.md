@@ -57,7 +57,7 @@ The workspace has one crate per stage: `discovery` → `crawler` → `extractor`
 **From source**, with a stable Rust toolchain:
 
 ```bash
-cargo install --git https://github.com/Bijay-Shre-stha/refdesk refdesk-cli
+cargo install refdesk
 ```
 
 This installs `refdesk` into `~/.cargo/bin`. Either way, check it with `refdesk version`.

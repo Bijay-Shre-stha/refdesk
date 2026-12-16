@@ -3,6 +3,9 @@ name = "refdesk-core"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Shared types, configuration and errors for RefDesk."
+repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 serde = { version = "1.0.230", features = ["derive"] }

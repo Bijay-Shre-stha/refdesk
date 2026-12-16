@@ -1,8 +1,13 @@
 [package]
-name = "refdesk-cli"
+name = "refdesk"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Local docs search for AI coding assistants: crawl documentation sites into a local index and serve them through a read-only MCP server."
+repository.workspace = true
+readme.workspace = true
+keywords = ["mcp", "documentation", "search", "crawler", "ai"]
+categories = ["command-line-utilities", "development-tools"]
 
 [[bin]]
 name = "refdesk"

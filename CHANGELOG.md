@@ -19,3 +19,4 @@ First release.
 - `refdesk search` and `refdesk get chunk|document`, with `--json`.
 - `refdesk serve`: a read-only MCP server over stdio with five tools (`search_docs`, `get_chunk`, `get_document`, `list_sources`, `get_source_status`) and limits enforced by the server.
 - CI on Linux, Windows and macOS.
+- Install with `cargo install refdesk`, or download a prebuilt binary for Windows, Linux or macOS from the GitHub Release.

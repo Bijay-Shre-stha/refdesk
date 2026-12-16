@@ -17,7 +17,7 @@
 - [x] README following the §25.2 structure. Don't advertise anything that isn't implemented.
 - [x] LICENSE (MIT or Apache-2.0), CONTRIBUTING.md, SECURITY.md, CHANGELOG.md and `examples/config.toml`. Both `LICENSE-MIT` and `LICENSE-APACHE` are included, matching `MIT OR Apache-2.0` in Cargo.toml. The config test now loads `examples/config.toml` itself, so the example can't drift.
 - [x] Name checks from §26 (crates.io, GitHub, CLI conflicts). **Report them to the user; don't decide.** Reported 2026-12-17: free on crates.io, npm, PyPI and Homebrew; no live US trademark; the risk is confusion with the refdesk.com reference site. Decision is the user's.
-- [ ] Release build and a tag. Publishing is the user's call. `.github/workflows/release.yml` builds Windows, Linux and macOS (arm64 + x86_64) binaries with checksums and publishes a GitHub Release when a `v*` tag matching the Cargo version is pushed. Waiting on the user to tag `v0.1.0`.
+- [ ] Release build and a tag. Publishing is the user's call. `.github/workflows/release.yml` builds Windows, Linux and macOS (arm64 + x86_64) binaries with checksums and publishes a GitHub Release when a `v*` tag matching the Cargo version is pushed. Waiting on the user to tag `v0.1.0`. crates.io: the CLI package is renamed `refdesk` (user decision) so `cargo install refdesk` works; all 10 crates carry the metadata crates.io needs, and `cargo publish --workspace --dry-run` packages them in dependency order. The upload itself needs the user's crates.io token.
 
 ### Positioning: safe and fast
 

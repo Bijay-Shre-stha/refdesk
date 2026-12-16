@@ -3,6 +3,9 @@ name = "refdesk-search"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Read-only search and retrieval over a RefDesk index."
+repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 refdesk-core = { version = "0.1.0", path = "../refdesk-core" }
