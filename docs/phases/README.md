@@ -11,7 +11,7 @@ The spec `docs/refdesk.md` §22 is split into one file per phase. **Work on one 
 | 5 | Indexing & recovery | [phase-5-indexing-recovery.md](phase-5-indexing-recovery.md) | ✅ done |
 | 6 | Search & retrieval | [phase-6-search.md](phase-6-search.md) | ✅ done |
 | 7 | MCP server | [phase-7-mcp.md](phase-7-mcp.md) | ✅ done |
-| 8 | Release | [phase-8-release.md](phase-8-release.md) | ⬜ todo |
+| 8 | Release | [phase-8-release.md](phase-8-release.md) | 🟨 in progress |
 | 9 | Offline packs (post-V1) | [phase-9-offline-packs.md](phase-9-offline-packs.md) | ⬜ todo |
 | 10 | Rust docs desk (post-V1) | [phase-10-rust-docs.md](phase-10-rust-docs.md) | ⬜ todo |
 

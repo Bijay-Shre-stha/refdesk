@@ -430,9 +430,12 @@ mod tests {
 
     #[test]
     fn add_validation_normalizes_and_blocks() {
+        // Normalized, but the trailing slash is kept (it decides how relative links resolve).
         assert_eq!(
-            validate_source_url("https://a.test/x/").unwrap().as_str(),
-            validate_source_url("https://a.test/x").unwrap().as_str()
+            validate_source_url("https://A.test/x/#top")
+                .unwrap()
+                .as_str(),
+            "https://a.test/x/"
         );
         for bad in [
             "http://127.0.0.1/",

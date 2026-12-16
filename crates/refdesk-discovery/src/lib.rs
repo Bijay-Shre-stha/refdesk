@@ -10,8 +10,8 @@ const TRACKING_PARAMS: &[&str] = &["fbclid", "gclid", "ref"];
 /// `document_id` is a hash of its output, so changing it re-IDs every document.
 ///
 /// Rules: http(s) only, no credentials, no fragment, lowercase host (done by `url`),
-/// tracking params removed, other params kept in order, and no trailing slash
-/// except on the root path.
+/// tracking params removed, other params kept in order. A trailing slash is kept:
+/// `/book/` and `/book` resolve relative links differently and may be different pages.
 pub fn normalize(base: Option<&Url>, raw: &str) -> Result<Url, String> {
     let mut url = Url::options()
         .base_url(base)
@@ -37,10 +37,6 @@ pub fn normalize(base: Option<&Url>, raw: &str) -> Result<Url, String> {
         if !kept.is_empty() {
             url.query_pairs_mut().extend_pairs(kept);
         }
-    }
-    if url.path().len() > 1 && url.path().ends_with('/') {
-        let trimmed = url.path().trim_end_matches('/').to_string();
-        url.set_path(if trimmed.is_empty() { "/" } else { &trimmed });
     }
     Ok(url)
 }
@@ -175,8 +171,10 @@ mod tests {
     #[test]
     fn normalization_table() {
         let cases = [
-            ("https://Docs.RS/tokio/#intro", "https://docs.rs/tokio"),
-            ("https://docs.rs/tokio/", "https://docs.rs/tokio"),
+            ("https://Docs.RS/tokio/#intro", "https://docs.rs/tokio/"),
+            // The slash is kept: it decides how relative links resolve (doc.rust-lang.org/book/).
+            ("https://docs.rs/tokio/", "https://docs.rs/tokio/"),
+            ("https://docs.rs/tokio", "https://docs.rs/tokio"),
             ("https://docs.rs", "https://docs.rs/"),
             ("https://docs.rs/", "https://docs.rs/"),
             ("https://a.test:443/x", "https://a.test/x"),
@@ -260,7 +258,7 @@ mod tests {
             .iter()
             .map(Url::to_string)
             .collect();
-        assert_eq!(got, ["https://a.test/docs/intro", "https://a.test/api"]);
+        assert_eq!(got, ["https://a.test/docs/intro", "https://a.test/api/"]);
     }
 
     #[test]

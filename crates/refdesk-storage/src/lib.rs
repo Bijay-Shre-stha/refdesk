@@ -690,6 +690,30 @@ mod tests {
         );
     }
 
+    /// §20.3 item 7: a writer blocked by another connection waits out a short lock, and gets
+    /// a clear error (not a panic or a hang) once the busy timeout runs out.
+    #[test]
+    fn busy_database_waits_then_fails_cleanly() {
+        let (dir, holder) = fresh();
+        let path = dir.path().join("metadata.db");
+        holder.conn.execute_batch("BEGIN IMMEDIATE").unwrap();
+
+        let impatient = Db::open(&path, 100).unwrap();
+        match impatient.add_source("a", "https://a.test/") {
+            Err(RefDeskError::DatabaseError(m)) => assert!(m.contains("locked"), "{m}"),
+            other => panic!("expected a busy error, got {other:?}"),
+        }
+
+        // Released within the timeout: the waiting writer simply succeeds.
+        let patient = Db::open(&path, 5000).unwrap();
+        let release = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            holder.conn.execute_batch("COMMIT").unwrap();
+        });
+        patient.add_source("b", "https://b.test/").unwrap();
+        release.join().unwrap();
+    }
+
     #[test]
     fn pragmas_are_set() {
         let (_dir, db) = fresh();

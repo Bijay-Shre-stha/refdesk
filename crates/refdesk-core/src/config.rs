@@ -299,37 +299,12 @@ mod tests {
     }
 
     #[test]
-    fn spec_example_config_parses() {
-        let text = r#"
-[general]
-data_dir = "~/.refdesk"
-log_level = "info"
-[crawler]
-max_pages = 5000
-max_depth = 10
-concurrency = 5
-request_timeout_secs = 20
-max_retries = 3
-delay_between_requests_ms = 250
-max_response_bytes = 5242880
-respect_robots_txt = true
-[chunking]
-target_words = 300
-min_words = 50
-max_words = 500
-overlap_words = 50
-[search]
-default_limit = 5
-max_limit = 20
-max_results_per_document = 2
-snippet_max_chars = 1200
-[mcp]
-document_max_chars = 8000
-reader_reload_interval_secs = 2
-[storage]
-sqlite_busy_timeout_ms = 5000
-"#;
-        Config::from_toml(text).unwrap();
+    /// The published example (spec §13 values) must always load, so it can't drift.
+    fn example_config_parses() {
+        let text = include_str!("../../../examples/config.toml");
+        let c = Config::from_toml(text).unwrap();
+        assert_eq!(c.search.max_limit, 20);
+        assert_eq!(c.mcp.document_max_chars, 8000);
     }
 
     #[test]

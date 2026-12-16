@@ -335,9 +335,8 @@ mod tests {
                      <url><loc>{b}/other</loc></url></urlset>"
                 ),
             ),
-            "/docs" => page(&[
+            "/docs/" => page(&[
                 "/docs/a#top",
-                "/docs/a/",
                 "/docs/b",
                 "/docs/c",
                 "/docs/private/x",
@@ -377,7 +376,7 @@ mod tests {
         // deep2 sits at depth 3 (sitemap /docs/a is depth 1): beyond max_depth 2.
         assert_eq!(
             pages,
-            ["/docs", "/docs/a", "/docs/a/deep1", "/docs/b", "/docs/c"]
+            ["/docs/", "/docs/a", "/docs/a/deep1", "/docs/b", "/docs/c"]
         );
         errors.sort();
         assert_eq!(errors.len(), 2, "{errors:?}");
@@ -415,7 +414,7 @@ mod tests {
             ..cfg()
         };
         let mut n = 0;
-        let stats = crawl(&cfg, &url(&format!("{}/docs", srv.base)), LOCAL, |_| {
+        let stats = crawl(&cfg, &url(&format!("{}/docs/", srv.base)), LOCAL, |_| {
             n += 1;
             Ok(())
         })
