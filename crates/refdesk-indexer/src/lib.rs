@@ -1,5 +1,9 @@
 //! Tantivy index ownership (spec §6.1–6.2, §10.1).
 //! Only a holder of [`WriterLock`] can get an [`IndexWriter`]; readers never need the lock.
+//! [`Store`] runs the index mutations (index, refresh, remove, recovery, repair).
+
+mod mutation;
+pub use mutation::{Mode, Report, Store};
 
 use std::fs::{File, TryLockError};
 use std::path::Path;

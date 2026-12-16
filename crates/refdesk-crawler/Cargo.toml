@@ -12,5 +12,9 @@ tokio = { version = "1.54.2", features = ["rt", "net", "time", "macros"] }
 tracing = "0.1.44"
 url = "2.5.9"
 
+[features]
+# Exposes `test_server` so other crates can test against a local site.
+test-server = ["tokio/io-util", "tokio/rt-multi-thread"]
+
 [dev-dependencies]
 tokio = { version = "1.54.2", features = ["rt-multi-thread", "io-util"] }

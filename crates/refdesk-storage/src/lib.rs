@@ -1,11 +1,13 @@
 //! SQLite metadata store (spec §6.3, §9). SQLite holds the canonical content; Tantivy is derived.
 
+use std::collections::HashMap;
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use refdesk_core::{
-    CrawlStats, CrawlStatus, DocumentationSource, RefDeskError, Result, SourceStatus, stable_id,
+    CrawlStats, CrawlStatus, Document, DocumentChunk, DocumentationSource, RefDeskError, Result,
+    SourceStatus, stable_id,
 };
 use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, Row, params};
 
@@ -378,6 +380,192 @@ impl Db {
             )));
         }
         Ok(())
+    }
+}
+
+/// A chunk plus its document's URL and title: everything one Tantivy entry needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IndexRow {
+    pub url: String,
+    pub title: String,
+    pub chunk: DocumentChunk,
+}
+
+/// Everything one `index`/`refresh` writes to SQLite.
+pub struct SourceCommit<'a> {
+    pub source_id: &'a str,
+    /// Changed or new documents; each one's chunks are replaced wholesale.
+    pub upserts: &'a [(Document, Vec<DocumentChunk>)],
+    /// Stale document IDs to delete (their chunks cascade).
+    pub deletes: &'a [String],
+    pub status: SourceStatus,
+}
+
+impl Db {
+    // ---- documents, chunks and metadata commits (spec §6.5 step 6) ----
+
+    /// `document_id → content_hash` for every stored document of a source.
+    pub fn document_hashes(&self, source_id: &str) -> Result<HashMap<String, String>> {
+        let mut stmt = self
+            .conn
+            .prepare_cached("SELECT id, content_hash FROM documents WHERE source_id = ?1")
+            .map_err(db)?;
+        let rows = stmt
+            .query_map([source_id], |r| Ok((r.get(0)?, r.get(1)?)))
+            .map_err(db)?;
+        rows.collect::<rusqlite::Result<_>>().map_err(db)
+    }
+
+    /// Chunks with their document URL/title, for one source or (`None`) all of them, in a
+    /// stable order. Recovery rebuilds Tantivy from this.
+    // ponytail: loads the whole scope into memory; stream it if sources reach millions of chunks.
+    pub fn index_rows(&self, source_id: Option<&str>) -> Result<Vec<IndexRow>> {
+        // Two statements, not `?1 IS NULL OR ...`, so the scoped one can use idx_chunks_source.
+        let filter = if source_id.is_some() {
+            "WHERE c.source_id = ?1"
+        } else {
+            ""
+        };
+        let mut stmt = self
+            .conn
+            .prepare_cached(&format!(
+                "SELECT d.url, d.title, c.id, c.document_id, c.source_id, c.chunk_index,
+                        c.heading, c.content, c.word_count
+                 FROM chunks c JOIN documents d ON d.id = c.document_id
+                 {filter}
+                 ORDER BY c.document_id, c.chunk_index"
+            ))
+            .map_err(db)?;
+        let rows = stmt
+            .query_map(rusqlite::params_from_iter(source_id), |r| {
+                Ok(IndexRow {
+                    url: r.get(0)?,
+                    title: r.get(1)?,
+                    chunk: DocumentChunk {
+                        id: r.get(2)?,
+                        document_id: r.get(3)?,
+                        source_id: r.get(4)?,
+                        chunk_index: r.get(5)?,
+                        heading: r.get(6)?,
+                        content: r.get(7)?,
+                        word_count: r.get(8)?,
+                    },
+                })
+            })
+            .map_err(db)?;
+        rows.collect::<rusqlite::Result<_>>().map_err(db)
+    }
+
+    /// Apply one index/refresh and return the new generation. One transaction.
+    pub fn commit_source(&self, op_id: &str, c: &SourceCommit) -> Result<u64> {
+        self.commit_metadata(op_id, OpStatus::MetadataCommitted, None, || {
+            let upsert = format!(
+                "INSERT INTO documents (id, source_id, url, title, content, content_hash,
+                                        indexed_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, {NOW}, {NOW})
+                 ON CONFLICT(id) DO UPDATE SET url = excluded.url, title = excluded.title,
+                    content = excluded.content, content_hash = excluded.content_hash,
+                    indexed_at = excluded.indexed_at, updated_at = excluded.updated_at"
+            );
+            for (d, chunks) in c.upserts {
+                self.conn
+                    .execute(
+                        &upsert,
+                        params![d.id, d.source_id, d.url, d.title, d.content, d.content_hash],
+                    )
+                    .map_err(db)?;
+                self.conn
+                    .execute("DELETE FROM chunks WHERE document_id = ?1", [&d.id])
+                    .map_err(db)?;
+                for k in chunks {
+                    self.conn
+                        .execute(
+                            "INSERT INTO chunks (id, document_id, source_id, chunk_index, heading,
+                                                 content, word_count)
+                             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                            params![
+                                k.id,
+                                k.document_id,
+                                k.source_id,
+                                k.chunk_index,
+                                k.heading,
+                                k.content,
+                                k.word_count
+                            ],
+                        )
+                        .map_err(db)?;
+                }
+            }
+            for id in c.deletes {
+                self.conn
+                    .execute(
+                        "DELETE FROM documents WHERE id = ?1 AND source_id = ?2",
+                        [id, c.source_id],
+                    )
+                    .map_err(db)?;
+            }
+            // A failed crawl keeps the previous `last_indexed_at`.
+            let sql = format!(
+                "UPDATE sources SET status = ?2, updated_at = {NOW},
+                 last_indexed_at = CASE WHEN ?2 = 'failed' THEN last_indexed_at ELSE {NOW} END
+                 WHERE id = ?1"
+            );
+            self.conn
+                .execute(&sql, [c.source_id, c.status.as_str()])
+                .map_err(db)?;
+            Ok(())
+        })
+    }
+
+    /// Delete a source (documents, chunks and crawl history cascade); returns the new generation.
+    pub fn commit_remove(&self, op_id: &str, source_id: &str) -> Result<u64> {
+        self.commit_metadata(op_id, OpStatus::MetadataCommitted, None, || {
+            self.conn
+                .execute("DELETE FROM sources WHERE id = ?1", [source_id])
+                .map_err(db)?;
+            Ok(())
+        })
+    }
+
+    /// Close an op after Tantivy was rebuilt from SQLite; returns the new generation.
+    pub fn commit_rebuild(
+        &self,
+        op_id: &str,
+        status: OpStatus,
+        message: Option<&str>,
+    ) -> Result<u64> {
+        self.commit_metadata(op_id, status, message, || Ok(()))
+    }
+
+    /// Runs `write`, bumps `generation` and `last_commit_at`, and sets the op's status, all
+    /// in one transaction, so readers never see a generation ahead of the metadata (§6.4).
+    fn commit_metadata(
+        &self,
+        op_id: &str,
+        status: OpStatus,
+        error: Option<&str>,
+        write: impl FnOnce() -> Result<()>,
+    ) -> Result<u64> {
+        // `unchecked_transaction` takes `&self`; every statement below runs on this connection.
+        let tx = self.conn.unchecked_transaction().map_err(db)?;
+        write()?;
+        tx.execute(
+            "UPDATE index_metadata SET value = CAST(value AS INTEGER) + 1 WHERE key = 'generation'",
+            [],
+        )
+        .map_err(db)?;
+        tx.execute(
+            &format!(
+                "INSERT INTO index_metadata (key, value) VALUES ('last_commit_at', {NOW})
+                 ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+            ),
+            [],
+        )
+        .map_err(db)?;
+        self.set_operation_status(op_id, status, error)?;
+        let generation = self.generation()?;
+        tx.commit().map_err(db)?;
+        Ok(generation)
     }
 }
 
