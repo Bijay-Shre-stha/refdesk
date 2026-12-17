@@ -43,8 +43,8 @@ Any MCP client that launches stdio servers works the same way: the command is `r
 | `search_docs` | `query` (required), `source_id`, `limit` | Ranked results with snippets |
 | `get_chunk` | `chunk_id` | One complete chunk |
 | `get_document` | `document_id`, `offset`, `max_chars` | One page of a document |
-| `list_sources` | none | All sources with their status |
-| `get_source_status` | `source_id` | Counts and the last crawl's results |
+| `list_sources` | none | All sources with their status, and `imported_at` for sources loaded from an offline pack |
+| `get_source_status` | `source_id` | Counts, the last crawl's results, and `imported_at` |
 
 Output shapes follow spec §11.3–11.7. Each result is returned as structured JSON and as the same JSON in text form.
 

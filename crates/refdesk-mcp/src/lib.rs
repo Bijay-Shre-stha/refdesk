@@ -138,6 +138,7 @@ impl RefDeskServer {
             "name": s.name,
             "status": s.status.as_str(),
             "last_indexed_at": s.last_indexed_at,
+            "imported_at": s.imported_at,
             "document_count": document_count,
             "chunk_count": chunk_count,
             "last_crawl": last_crawl,
@@ -187,7 +188,7 @@ impl RefDeskServer {
     }
 
     #[tool(
-        description = "List the documentation sources: id, name, base URL, status and when each was last indexed."
+        description = "List the documentation sources: id, name, base URL, status, when each was last indexed, and imported_at (set when the source came from an offline pack rather than a crawl; null otherwise)."
     )]
     fn list_sources(&self) -> CallToolResult {
         // §11.6 shape.
@@ -202,6 +203,7 @@ impl RefDeskServer {
                         "base_url": s.base_url,
                         "status": s.status.as_str(),
                         "last_indexed_at": s.last_indexed_at,
+                        "imported_at": s.imported_at,
                     })
                 })
                 .collect();
@@ -210,7 +212,7 @@ impl RefDeskServer {
     }
 
     #[tool(
-        description = "Indexing status of one source: document and chunk counts and the last crawl's results.",
+        description = "Indexing status of one source: document and chunk counts, the last crawl's results, and imported_at (set when the source came from an offline pack; its content is as old as last_indexed_at).",
         input_schema = schema::<SourceStatusArgs>()
     )]
     fn get_source_status(&self, Parameters(raw): Parameters<JsonObject>) -> CallToolResult {

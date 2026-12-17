@@ -115,6 +115,8 @@ Then connect your assistant (see [MCP integration](#mcp-integration)).
 | `refdesk get document <document-id> [--offset <n>] [--max-chars <n>]` | One page of a document |
 | `refdesk serve` | Start the read-only MCP server (stdio) |
 | `refdesk doctor [--repair]` | Check storage; `--repair` rebuilds the index from SQLite |
+| `refdesk pack export <source-id> [-o file.rdpack]` | Write one source to a portable, checksummed pack |
+| `refdesk pack import <file> [--as <name>] [--replace]` | Load a pack on another machine, with no network access. The checksum catches damage, not forgery: import only packs you trust |
 
 Global flags: `--data-dir <path>` (default `~/.refdesk`), and `--json` for `search` and `get` output.
 

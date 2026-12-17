@@ -952,12 +952,15 @@ Rules:
       "name": "Rust Documentation",
       "base_url": "https://doc.rust-lang.org",
       "status": "indexed",
-      "last_indexed_at": "2026-12-14T10:00:00Z"
+      "last_indexed_at": "2026-12-14T10:00:00Z",
+      "imported_at": null
     }
   ],
   "total": 1
 }
 ```
+
+`imported_at` is null for a crawled source. For a source loaded with `refdesk pack import` (phase 9), it holds the import time, and the content is as old as `last_indexed_at`. The next successful refresh clears it.
 
 ## 11.7 Tool: get_source_status
 
@@ -977,6 +980,7 @@ Rules:
   "name": "Rust Documentation",
   "status": "indexed",
   "last_indexed_at": "2026-12-14T10:00:00Z",
+  "imported_at": null,
   "document_count": 120,
   "chunk_count": 850,
   "last_crawl": {

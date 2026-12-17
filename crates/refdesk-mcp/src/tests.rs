@@ -369,6 +369,7 @@ async fn sources_and_status() {
     assert_eq!(list["sources"][0]["id"], fx.src);
     assert_eq!(list["sources"][0]["name"], "Test Docs");
     assert_eq!(list["sources"][0]["status"], "indexed");
+    assert_eq!(list["sources"][0]["imported_at"], Value::Null); // present, and null for a crawl
 
     let st = call(&client, "get_source_status", json!({"source_id": fx.src}))
         .await
@@ -376,6 +377,8 @@ async fn sources_and_status() {
     assert_eq!(st["document_count"], 2);
     assert_eq!(st["chunk_count"], 3);
     assert_eq!(st["last_crawl"], Value::Null);
+    assert!(st.as_object().unwrap().contains_key("imported_at"));
+    assert_eq!(st["imported_at"], Value::Null);
 }
 
 #[tokio::test(flavor = "multi_thread")]

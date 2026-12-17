@@ -73,6 +73,10 @@ pub struct Mcp {
 #[serde(default, deny_unknown_fields)]
 pub struct Storage {
     pub sqlite_busy_timeout_ms: u64,
+    /// Largest pack file `pack import` reads.
+    pub pack_max_bytes: u64,
+    /// Largest single line (one document or chunk) in a pack.
+    pub pack_max_line_bytes: u64,
 }
 
 impl Default for General {
@@ -134,6 +138,8 @@ impl Default for Storage {
     fn default() -> Self {
         Self {
             sqlite_busy_timeout_ms: 5000,
+            pack_max_bytes: 256 << 20, // 256 MiB; import holds about 3x this in memory
+            pack_max_line_bytes: 16 << 20, // 16 MiB
         }
     }
 }
@@ -234,6 +240,11 @@ impl Config {
         check(
             self.storage.sqlite_busy_timeout_ms > 0,
             "storage.sqlite_busy_timeout_ms must be greater than 0",
+        );
+        check(
+            self.storage.pack_max_line_bytes > 0
+                && self.storage.pack_max_line_bytes <= self.storage.pack_max_bytes,
+            "storage must satisfy 0 < pack_max_line_bytes <= pack_max_bytes",
         );
 
         if errs.is_empty() {

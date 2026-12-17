@@ -4,7 +4,7 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use refdesk_core::{Config, RefDeskError};
 use refdesk_crawler::{NetworkPolicy, validate_source_url};
-use refdesk_indexer::{Mode, Store, WriterLock};
+use refdesk_indexer::{Mode, Store, WriterLock, pack};
 use refdesk_search::SearchService;
 use refdesk_storage::Db;
 use tracing_subscriber::EnvFilter;
@@ -61,8 +61,32 @@ enum Command {
         #[arg(long)]
         repair: bool,
     },
+    /// Export a source to an offline pack, or import one
+    #[command(subcommand)]
+    Pack(PackCommand),
     /// Display version
     Version,
+}
+
+#[derive(Subcommand)]
+enum PackCommand {
+    /// Write one source to a portable, verifiable pack file
+    Export {
+        source_id: String,
+        /// Output file (default: <source-id>.rdpack)
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+    /// Load a pack as a source, with no network access
+    Import {
+        path: PathBuf,
+        /// Name for the imported source (default: the name in the pack)
+        #[arg(long = "as")]
+        name: Option<String>,
+        /// Replace an existing source with the same base URL
+        #[arg(long)]
+        replace: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -134,6 +158,9 @@ fn main() -> Result<()> {
                 "last indexed: {}",
                 s.last_indexed_at.as_deref().unwrap_or("never")
             );
+            if let Some(at) = &s.imported_at {
+                println!("imported:     {at} (from a pack; `refdesk refresh` re-crawls it)");
+            }
             println!("documents:    {docs}");
             println!("chunks:       {chunks}");
             match db.last_crawl(&s.id)? {
@@ -143,6 +170,35 @@ fn main() -> Result<()> {
                 ),
                 None => println!("last crawl:   none"),
             }
+            Ok(())
+        }
+        Command::Pack(PackCommand::Export { source_id, output }) => {
+            let out = output.unwrap_or_else(|| PathBuf::from(format!("{source_id}.rdpack")));
+            let m = pack::export(&cfg, &source_id, &out)?;
+            println!(
+                "Exported {} ({} documents, {} chunks) to {}",
+                m.source_name,
+                m.documents,
+                m.chunks,
+                out.display()
+            );
+            Ok(())
+        }
+        Command::Pack(PackCommand::Import {
+            path,
+            name,
+            replace,
+        }) => {
+            // Validate before taking the writer lock: a bad pack never touches the index.
+            let p = pack::read(&path, &cfg.storage)?;
+            // The same check `add` makes, so a pack can't register a private or loopback URL.
+            validate_source_url(&p.source.base_url)?;
+            let (id, docs) = (p.source.id.clone(), p.manifest.documents);
+            let generation = Store::open(&cfg)?.import(p, name.as_deref(), replace)?;
+            println!("Imported {id} ({docs} documents, generation {generation})");
+            println!(
+                "The checksum shows the pack is intact, not who made it: import only packs you trust."
+            );
             Ok(())
         }
         Command::Index { source_id } => sync(&cfg, &source_id, Mode::Index),
