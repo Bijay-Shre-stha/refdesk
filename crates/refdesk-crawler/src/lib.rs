@@ -70,6 +70,12 @@ pub async fn crawl(
     Ok(c.stats)
 }
 
+/// docs.rs's sitemaps index every crate on the site (dozens of large files) and never list a
+/// crate version's item pages, so a crate source skips them: rustdoc's own links reach every item.
+fn uses_sitemaps(base: &Url) -> bool {
+    base.host_str() != Some("docs.rs")
+}
+
 struct Crawl<'a, F> {
     cfg: &'a Crawler,
     fetcher: Fetcher,
@@ -88,7 +94,9 @@ impl<F: FnMut(CrawlEvent) -> Result<()>> Crawl<'_, F> {
             return Ok(());
         }
         self.enqueue(base.clone(), 0);
-        self.read_sitemaps(base).await?;
+        if uses_sitemaps(base) {
+            self.read_sitemaps(base).await?;
+        }
 
         let mut tasks = JoinSet::new();
         loop {
@@ -152,8 +160,12 @@ impl<F: FnMut(CrawlEvent) -> Result<()>> Crawl<'_, F> {
         let html = String::from_utf8(f.body)
             .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
         if depth < self.cfg.max_depth {
+            // A rustdoc page's `all.html` lists every item: one huge page duplicating the rest.
+            let rustdoc = html.contains(r#"<meta name="generator" content="rustdoc">"#);
             for link in extract_links(&html, &f.url) {
-                self.enqueue(link, depth + 1);
+                if !(rustdoc && link.path().ends_with("/all.html")) {
+                    self.enqueue(link, depth + 1);
+                }
             }
         }
         self.stats.processed += 1;
@@ -412,6 +424,30 @@ mod tests {
             assert_eq!(n, want, "{h}: {hits:?}");
         }
         assert_eq!(hits[0], "/robots.txt", "robots.txt comes first");
+    }
+
+    #[test]
+    fn docs_rs_skips_sitemaps() {
+        let u = |s| Url::parse(s).unwrap();
+        assert!(!uses_sitemaps(&u(
+            "https://docs.rs/tokio/1.40.0/tokio/index.html"
+        )));
+        assert!(uses_sitemaps(&u("https://doc.rust-lang.org/book/")));
+    }
+
+    #[tokio::test]
+    async fn all_html_is_only_skipped_from_rustdoc_pages() {
+        let srv = serve(|path, _| match path {
+            "/robots.txt" => Resp::status(404),
+            // A plain site whose root is an `all.html` and links to another one.
+            "/guide/all.html" => Resp::html(r#"<a href="more/all.html">more</a>"#),
+            "/guide/more/all.html" => Resp::html("<p>more</p>"),
+            _ => Resp::status(404),
+        })
+        .await;
+        let base = url(&format!("{}/guide/all.html", srv.base));
+        let stats = crawl(&cfg(), &base, LOCAL, |_| Ok(())).await.unwrap();
+        assert_eq!(stats.processed, 2, "non-rustdoc all.html pages are crawled");
     }
 
     #[tokio::test]
