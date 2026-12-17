@@ -1,4 +1,4 @@
-# Phase 10: Rust docs desk (post-V1)
+# Phase 11: Rust docs desk (post-V1)
 
 **Goal:** `refdesk add --cargo-lock Cargo.lock` registers the docs.rs pages for the exact crate versions a project uses, and rustdoc pages are searchable by item path and signature.
 
