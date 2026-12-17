@@ -124,7 +124,7 @@ jobs:
           TAG: ${{ needs.version.outputs.tag }}
         run: |
           version="${TAG#v}"
-          awk -v v="## [${version}]" '$0 == v {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          awk -v v="## [${version}]" '$0 == v || index($0, v " ") == 1 {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
           if [ ! -s notes.md ]; then
             echo "::error::CHANGELOG.md has no '## [${version}]' section"
             exit 1
