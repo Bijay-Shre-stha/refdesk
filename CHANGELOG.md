@@ -4,6 +4,23 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
+### Added
+
+- Rust docs desk: `refdesk add --cargo-lock Cargo.lock` lists one docs.rs source per crates.io package version in the lockfile (named `<crate>@<version>`). It registers them only with `--yes`. Narrow the list with `--only serde,tokio` or `--direct-only` (the workspace's own dependencies). Path, git and other-registry packages are skipped.
+- Rustdoc pages are titled by their item path (`tokio::sync::Mutex`) instead of "Struct Mutex". The declaration stays one intact code block, and the auto-trait and blanket impl lists, identical on every type page, are dropped. The MCP contract is unchanged.
+
+### Changed
+
+- Crawls skip rustdoc's `all.html` (one huge page duplicating every item), and docs.rs sources don't read docs.rs's site-wide sitemaps.
+- Re-running `add --cargo-lock --yes` after `Cargo.lock` changes registers only the new versions. Old versions are never removed automatically: use `refdesk remove`.
+- Releases are automatic: merging a version bump to `main` builds, tags and publishes it (GitHub Release and crates.io). Merges without a version bump release nothing.
+
+### Notes
+
+- Pages indexed before 0.4.0 keep their old titles until the next `refresh` of their source. No schema change.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

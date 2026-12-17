@@ -11,6 +11,7 @@ use refdesk_storage::Db;
 use tracing_subscriber::EnvFilter;
 use url::Url;
 
+mod cargo_lock;
 mod update;
 
 /// A local reference desk for your documentation.
@@ -31,9 +32,28 @@ struct Cli {
 enum Command {
     /// Register a documentation source
     Add {
-        url: String,
-        #[arg(long)]
+        /// Documentation URL (or use --cargo-lock)
+        #[arg(required_unless_present = "cargo_lock", conflicts_with = "cargo_lock")]
+        url: Option<String>,
+        #[arg(long, conflicts_with = "cargo_lock")]
         name: Option<String>,
+        /// Register docs.rs pages for the crates.io packages in this Cargo.lock
+        #[arg(long)]
+        cargo_lock: Option<PathBuf>,
+        /// With --cargo-lock: only these crates (comma-separated)
+        #[arg(
+            long,
+            value_delimiter = ',',
+            requires = "cargo_lock",
+            conflicts_with = "url"
+        )]
+        only: Vec<String>,
+        /// With --cargo-lock: only the workspace's direct dependencies
+        #[arg(long, requires = "cargo_lock", conflicts_with = "url")]
+        direct_only: bool,
+        /// With --cargo-lock: register them (default: only list what would be registered)
+        #[arg(long, requires = "cargo_lock", conflicts_with = "url")]
+        yes: bool,
     },
     /// Remove a source and its indexed content
     Remove { source_id: String },
@@ -151,8 +171,15 @@ fn main() -> Result<()> {
 
     match cli.command {
         Command::Doctor { repair } => doctor(&cfg, repair),
-        Command::Add { url, name } => {
-            let url = validate_source_url(&url)?;
+        Command::Add {
+            cargo_lock: Some(lock),
+            only,
+            direct_only,
+            yes,
+            ..
+        } => add_cargo_lock(&cfg, &lock, &only, direct_only, yes),
+        Command::Add { url, name, .. } => {
+            let url = validate_source_url(&url.unwrap_or_default())?;
             let name = name.unwrap_or_else(|| default_name(&url));
             let s = open_db(&cfg)?.add_source(&name, url.as_str())?;
             println!("Added {}  {}  {}", s.id, s.name, s.base_url);
@@ -327,6 +354,55 @@ fn self_update(cfg: &Config, check: bool) -> Result<()> {
     Ok(())
 }
 
+/// One docs.rs source per crates.io package version. Already-registered versions are kept as
+/// they are, and versions no longer in the lock are never removed (use `refdesk remove`).
+fn add_cargo_lock(
+    cfg: &Config,
+    lock: &std::path::Path,
+    only: &[String],
+    direct_only: bool,
+    yes: bool,
+) -> Result<()> {
+    let text = std::fs::read_to_string(lock)
+        .map_err(|e| anyhow::anyhow!("cannot read {}: {e}", lock.display()))?;
+    let crates = cargo_lock::crates(&text, only, direct_only)?;
+    if !yes {
+        for c in &crates {
+            println!("{:<32} {}", c.source_name(), c.docs_url());
+        }
+        println!(
+            "{} crate versions. Nothing registered yet: add --yes to register them \
+             (narrow the list with --only or --direct-only).",
+            crates.len()
+        );
+        return Ok(());
+    }
+    let db = open_db(cfg)?;
+    let mut added = Vec::new();
+    for c in &crates {
+        let url = validate_source_url(&c.docs_url())?;
+        match db.add_source(&c.source_name(), url.as_str()) {
+            Ok(s) => {
+                println!("Added {}  {}", s.id, s.name);
+                added.push(s.id);
+            }
+            Err(RefDeskError::SourceAlreadyExists(_)) => {
+                println!("Already registered  {}", c.source_name());
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    println!(
+        "{} added, {} already registered.",
+        added.len(),
+        crates.len() - added.len()
+    );
+    for id in added {
+        println!("Next: refdesk index {id}");
+    }
+    Ok(())
+}
+
 fn print_json(v: &impl serde::Serialize) -> Result<()> {
     println!("{}", serde_json::to_string_pretty(v)?);
     Ok(())
@@ -418,6 +494,20 @@ fn doctor(cfg: &Config, repair: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cli_definition_is_valid() {
+        use clap::CommandFactory;
+        Cli::command().debug_assert();
+        let add = |args: &[&str]| Cli::try_parse_from([&["refdesk", "add"], args].concat());
+        assert!(add(&[]).is_err(), "a URL or --cargo-lock is required");
+        assert!(add(&["https://x.dev", "--cargo-lock", "Cargo.lock"]).is_err());
+        assert!(
+            add(&["https://x.dev", "--yes"]).is_err(),
+            "--yes needs --cargo-lock"
+        );
+        assert!(add(&["--cargo-lock", "Cargo.lock", "--only", "a,b", "--yes"]).is_ok());
+    }
 
     #[test]
     fn default_names() {

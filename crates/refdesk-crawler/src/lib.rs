@@ -70,6 +70,12 @@ pub async fn crawl(
     Ok(c.stats)
 }
 
+/// docs.rs's sitemaps index every crate on the site (dozens of large files) and never list a
+/// crate version's item pages, so a crate source skips them: rustdoc's own links reach every item.
+fn uses_sitemaps(base: &Url) -> bool {
+    base.host_str() != Some("docs.rs")
+}
+
 struct Crawl<'a, F> {
     cfg: &'a Crawler,
     fetcher: Fetcher,
@@ -88,7 +94,9 @@ impl<F: FnMut(CrawlEvent) -> Result<()>> Crawl<'_, F> {
             return Ok(());
         }
         self.enqueue(base.clone(), 0);
-        self.read_sitemaps(base).await?;
+        if uses_sitemaps(base) {
+            self.read_sitemaps(base).await?;
+        }
 
         let mut tasks = JoinSet::new();
         loop {
@@ -177,6 +185,8 @@ impl<F: FnMut(CrawlEvent) -> Result<()>> Crawl<'_, F> {
     /// Queue an in-scope, robots-allowed, unseen URL while under `max_pages`.
     fn enqueue(&mut self, url: Url, depth: u32) {
         if self.seen.len() >= self.cfg.max_pages as usize
+            // rustdoc's `all.html` lists every item: one huge page that duplicates the rest.
+            || url.path().ends_with("/all.html")
             || !self.scope.contains(&url)
             || !self.fetcher.robots().allowed(&url)
         {
@@ -412,6 +422,15 @@ mod tests {
             assert_eq!(n, want, "{h}: {hits:?}");
         }
         assert_eq!(hits[0], "/robots.txt", "robots.txt comes first");
+    }
+
+    #[test]
+    fn docs_rs_skips_sitemaps() {
+        let u = |s| Url::parse(s).unwrap();
+        assert!(!uses_sitemaps(&u(
+            "https://docs.rs/tokio/1.40.0/tokio/index.html"
+        )));
+        assert!(uses_sitemaps(&u("https://doc.rust-lang.org/book/")));
     }
 
     #[tokio::test]

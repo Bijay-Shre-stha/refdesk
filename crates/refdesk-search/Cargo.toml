@@ -8,15 +8,15 @@ repository.workspace = true
 readme.workspace = true
 
 [dependencies]
-refdesk-core = { version = "0.3.0", path = "../refdesk-core" }
-refdesk-storage = { version = "0.3.0", path = "../refdesk-storage" }
+refdesk-core = { version = "0.4.0", path = "../refdesk-core" }
+refdesk-storage = { version = "0.4.0", path = "../refdesk-storage" }
 serde = { version = "1.0.230", features = ["derive"] }
 tantivy = "0.27.0"
 tracing = "0.1.44"
 
 [dev-dependencies]
 refdesk-crawler = { path = "../refdesk-crawler", features = ["test-server"] }
-refdesk-indexer = { version = "0.3.0", path = "../refdesk-indexer" }
+refdesk-indexer = { version = "0.4.0", path = "../refdesk-indexer" }
 serde_json = "1.0.157"
 tempfile = "3.27.0"
 tokio = { version = "1.54.2", features = ["rt-multi-thread"] }

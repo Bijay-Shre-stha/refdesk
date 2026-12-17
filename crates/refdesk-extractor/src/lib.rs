@@ -40,6 +40,15 @@ const NOISE_MARKERS: &[&str] = &[
 /// Docusaurus also puts `anchor` on the `<h2>` itself.
 const NOISE_LINK_CLASSES: &[&str] = &["anchor", "doc-anchor", "hash-link", "src"];
 
+/// Rustdoc's auto-trait and blanket impl lists (`impl Send for X`, ...): identical on every
+/// type page, so they only add noise to search.
+const NOISE_IDS: &[&str] = &[
+    "synthetic-implementations",
+    "synthetic-implementations-list",
+    "blanket-implementations",
+    "blanket-implementations-list",
+];
+
 pub fn extract(html: &str) -> Extracted {
     let doc = Html::parse_document(html);
     let root = main_content(&doc);
@@ -68,12 +77,61 @@ pub fn extract(html: &str) -> Extracted {
         }
     };
 
+    // A rustdoc page is titled by its item path (`tokio::sync::Mutex`), not "Struct Mutex".
+    let title = match rustdoc_item_path(&doc) {
+        Some(path) => {
+            match blocks.iter_mut().find(|b| b.starts_with("# ")) {
+                Some(h1) => *h1 = format!("# {path}"),
+                None => blocks.insert(0, format!("# {path}")),
+            }
+            path
+        }
+        None => title,
+    };
+
     let markdown = blocks.join("\n\n");
     Extracted {
         title,
         content_hash: refdesk_core::content_hash(&markdown),
         markdown,
     }
+}
+
+/// The item path of a rustdoc page (generator meta tag): breadcrumbs + the item name, which is
+/// the h1's last word ("Struct Mutex", or "Struct tokio::sync::Mutex" from older rustdoc).
+fn rustdoc_item_path(doc: &Html) -> Option<String> {
+    let sel = |s| Selector::parse(s).expect("static selector");
+    doc.select(&sel(r#"meta[name="generator"][content="rustdoc"]"#))
+        .next()?;
+    let h1 = doc.select(&sel(".main-heading h1, h1.fqn")).next()?;
+    // The h1's text minus its chrome: the copy-path button, older rustdoc's `[src]` links.
+    let mut text = String::new();
+    for n in h1.descendants() {
+        let Some(t) = n.value().as_text() else {
+            continue;
+        };
+        let chrome = n
+            .ancestors()
+            .filter_map(ElementRef::wrap)
+            .take_while(|a| a.id() != h1.id())
+            .any(|a| {
+                a.value().name() == "button" || a.value().classes().any(|c| c == "out-of-band")
+            });
+        if !chrome {
+            text.push_str(t);
+        }
+    }
+    let name = text.split_whitespace().last()?.to_string();
+    let crumbs: String = doc
+        .select(&sel(".rustdoc-breadcrumbs"))
+        .next()
+        .map(|c| c.text().collect::<String>().split_whitespace().collect())
+        .unwrap_or_default();
+    Some(if crumbs.is_empty() || name.contains("::") {
+        name
+    } else {
+        format!("{crumbs}::{name}")
+    })
 }
 
 /// A single `article` wins over `main` because doc themes (Docusaurus) put the sidebar and
@@ -131,6 +189,9 @@ fn is_noise(el: ElementRef) -> bool {
         return true;
     }
     if name == "a" && e.classes().any(|c| NOISE_LINK_CLASSES.contains(&c)) {
+        return true;
+    }
+    if e.id().is_some_and(|id| NOISE_IDS.contains(&id)) {
         return true;
     }
     if e.attr("hidden").is_some() || e.attr("aria-hidden") == Some("true") {
@@ -469,5 +530,60 @@ mod tests {
             md(r#"<ol start="18446744073709551615"><li>a</li><li>b</li></ol>"#),
             "18446744073709551615. a\n18446744073709551615. b"
         );
+    }
+
+    #[test]
+    fn rustdoc_pages_are_titled_by_item_path() {
+        let head = r#"<head><meta name="generator" content="rustdoc"><title>Mutex in lockbox::sync - Rust</title></head>"#;
+        // Current rustdoc: crate path in breadcrumbs, item name in the h1.
+        let current = format!(
+            r#"<html>{head}<body><nav class="sidebar"><a href="all.html">All Items</a></nav>
+            <main><section id="main-content"><div class="main-heading">
+              <div class="rustdoc-breadcrumbs"><a href="../index.html">lockbox</a>::<wbr><a href="index.html">sync</a></div>
+              <h1>Struct <span class="struct">Mutex</span>&nbsp;<button id="copy-path">Copy item path</button></h1>
+              <span class="sub-heading"><a class="src" href="../src/lockbox/sync.rs.html">Source</a></span></div>
+            <pre class="rust item-decl"><code>pub struct Mutex&lt;T: ?<a class="trait" href="x">Sized</a>&gt; {{ <span class="comment">/* private fields */</span> }}</code></pre>
+            <div class="docblock"><p>A mutual exclusion lock.</p></div>
+            <h2 id="synthetic-implementations">Auto Trait Implementations</h2>
+            <div id="synthetic-implementations-list"><h3>impl Send for Mutex</h3></div>
+            <h2 id="blanket-implementations">Blanket Implementations</h2>
+            <div id="blanket-implementations-list"><h3>impl From for T</h3></div>
+            </section></main></body></html>"#
+        );
+        let e = extract(&current);
+        assert_eq!(e.title, "lockbox::sync::Mutex");
+        assert!(
+            e.markdown.starts_with("# lockbox::sync::Mutex\n\n"),
+            "{}",
+            e.markdown
+        );
+        assert!(
+            e.markdown
+                .contains("```\npub struct Mutex<T: ?Sized> { /* private fields */ }\n```"),
+            "{}",
+            e.markdown
+        );
+        for gone in [
+            "All Items",
+            "Copy item path",
+            "Source",
+            "impl Send",
+            "impl From",
+            "Auto Trait",
+        ] {
+            assert!(!e.markdown.contains(gone), "{gone} kept:\n{}", e.markdown);
+        }
+
+        // Older rustdoc (still on docs.rs): the full path is in `h1.fqn`, `[src]` out of band.
+        let older = format!(
+            r#"<html>{head}<body><section id="main" class="content">
+            <h1 class="fqn"><span class="in-band">Struct <a href="../index.html">lockbox</a>::<wbr><a href="index.html">sync</a>::<wbr><a class="struct">Mutex</a></span><span class="out-of-band"><a class="srclink" href="x">[src]</a></span></h1>
+            <pre class="rust struct">pub struct Mutex&lt;T&gt; {{ /* fields omitted */ }}</pre></section></body></html>"#
+        );
+        assert_eq!(extract(&older).title, "lockbox::sync::Mutex");
+
+        // Not rustdoc: the generic title is untouched.
+        let plain = "<html><body><main><h1>Struct Mutex</h1><p>x</p></main></body></html>";
+        assert_eq!(extract(plain).title, "Struct Mutex");
     }
 }

@@ -116,6 +116,7 @@ Then connect your assistant (see [MCP integration](#mcp-integration)).
 | Command | What it does |
 |---|---|
 | `refdesk add <url> [--name <name>]` | Register a source; prints its id |
+| `refdesk add --cargo-lock Cargo.lock [--only a,b] [--direct-only] [--yes]` | List (or with `--yes`, register) one docs.rs source per crates.io package version, named `<crate>@<version>` (see [Rust crates](#rust-crates)) |
 | `refdesk sources` | List sources with id, status and last index time |
 | `refdesk index <source-id>` | First crawl and index |
 | `refdesk refresh <source-id>` | Re-crawl; re-index only changed pages |
@@ -133,6 +134,20 @@ Then connect your assistant (see [MCP integration](#mcp-integration)).
 Global flags: `--data-dir <path>` (default `~/.refdesk`), and `--json` for `search` and `get` output.
 
 A refresh that can't reach some pages keeps them; it doesn't delete documents just because they weren't rediscovered.
+
+### Rust crates
+
+Index the docs.rs pages for the exact crate versions your project builds against:
+
+```bash
+refdesk add --cargo-lock Cargo.lock --direct-only          # list what would be registered
+refdesk add --cargo-lock Cargo.lock --direct-only --yes    # register them, one source per crate@version
+refdesk index <source-id>                                   # for each id it prints
+```
+
+Only crates.io packages are listed: path, git and other-registry packages have no docs.rs pages. Each source covers one crate version's directory on docs.rs, so other versions, `src/` pages and `all.html` are never crawled, and docs.rs's robots.txt and your crawler limits still apply. Rustdoc pages are titled by their item path (`tokio::sync::Mutex`), and each declaration is kept as one code block.
+
+After `Cargo.lock` changes, run the `--yes` command again: it registers the new versions and leaves existing ones alone. Old versions are never removed for you; use `refdesk remove <source-id>`.
 
 ## MCP integration
 
@@ -212,9 +227,7 @@ The full specification is [docs/refdesk.md](docs/refdesk.md). The build phases a
 
 Shipped in v0.2.0: **shareable offline packs** (`refdesk pack export` / `pack import`).
 Shipped in v0.3.0: **self-update** (`refdesk update`, checked against `SHA256SUMS.txt`).
-
-Next:
-- **Rust docs desk:** register docs.rs pages for the exact crate versions in a `Cargo.lock`.
+Shipped in v0.4.0: **Rust docs desk** (`refdesk add --cargo-lock`, rustdoc pages titled by item path).
 
 Later, from spec §24: local Markdown and Git ingestion, hybrid search with local embeddings, a TUI.
 

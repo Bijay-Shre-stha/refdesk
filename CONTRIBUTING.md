@@ -35,7 +35,7 @@ By contributing, you agree that your contributions are dual-licensed under MIT o
 
 ## Releasing
 
-1. Bump `version` in the root `Cargo.toml` and move the `[Unreleased]` notes in `CHANGELOG.md` under a `## [x.y.z]` heading.
-2. Merge to `main`, then tag it: `git tag vx.y.z && git push origin vx.y.z`.
+1. Bump `version` in the root `Cargo.toml` (and the internal `refdesk-*` dependency versions in `crates/*/Cargo.toml`), and move the `[Unreleased]` notes in `CHANGELOG.md` under a `## [x.y.z]` heading.
+2. Merge to `main`. That's all.
 
-The tag runs `.github/workflows/release.yml`: it builds the binaries, publishes the GitHub Release with notes from `CHANGELOG.md`, then publishes every crate to crates.io through Trusted Publishing. No token is stored; each crate lists this repository and `release.yml` under its crates.io Settings → Trusted Publishing.
+Every push to `main` runs `.github/workflows/release.yml`. Its first job reads the version from `Cargo.toml`. If `vx.y.z` is already tagged, it stops, so merges without a version bump release nothing. Otherwise it builds the binaries, publishes the GitHub Release (creating the `vx.y.z` tag at the merge commit) with notes from `CHANGELOG.md`, then publishes every crate to crates.io through Trusted Publishing. A missing `## [x.y.z]` CHANGELOG section fails the release before anything is published. Pushing a `vx.y.z` tag by hand still works and must match `Cargo.toml`. No token is stored; each crate lists this repository and `release.yml` under its crates.io Settings → Trusted Publishing.

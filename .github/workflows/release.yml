@@ -1,16 +1,54 @@
 name: Release
 
-# Push a tag like v0.1.0 to build the binaries, publish a GitHub Release, then publish the crates to crates.io.
+# Releases the version in Cargo.toml: build the binaries, publish a GitHub Release (which
+# creates the `v<version>` tag), then publish the crates to crates.io. It runs on every push
+# to main, and does nothing unless that version has no tag yet: merging a version bump
+# releases it, and other merges release nothing. Pushing a `v*` tag by hand still works.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
 
 permissions:
   contents: read
 
+# One release at a time; a second push to main waits instead of racing for the same tag.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          tag="v${version}"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            if [ "${GITHUB_REF_NAME}" != "${tag}" ]; then
+              echo "::error::tag ${GITHUB_REF_NAME} does not match Cargo.toml version ${version}"
+              exit 1
+            fi
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          elif git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null; then
+            echo "${tag} is already released; nothing to do."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Releasing ${tag}."
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
     name: build (${{ matrix.target }})
+    needs: version
+    if: needs.version.outputs.release == 'true'
     strategy:
       fail-fast: true
       matrix:
@@ -26,15 +64,6 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
-      - name: Tag matches the crate version
-        shell: bash
-        run: |
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-            echo "::error::tag ${GITHUB_REF_NAME} does not match Cargo.toml version ${version}"
-            exit 1
-          fi
-
       - name: Build
         run: cargo build --release --locked -p refdesk --target ${{ matrix.target }}
 
@@ -42,7 +71,7 @@ jobs:
         id: package
         shell: bash
         run: |
-          name="refdesk-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          name="refdesk-${{ needs.version.outputs.tag }}-${{ matrix.target }}"
           mkdir "$name"
           cp README.md CHANGELOG.md LICENSE-MIT LICENSE-APACHE "$name"/
           if [ "${{ runner.os }}" = "Windows" ]; then
@@ -62,7 +91,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: build
+    needs: [version, build]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -78,18 +107,22 @@ jobs:
         run: cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
 
       - name: Release notes from CHANGELOG.md
+        env:
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="${TAG#v}"
           awk -v v="## [${version}]" '$0 == v {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
           if [ ! -s notes.md ]; then
             echo "::error::CHANGELOG.md has no '## [${version}]' section"
             exit 1
           fi
 
+      # Creates the tag at this commit when it doesn't exist yet (a merge to main).
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "RefDesk $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release create "$TAG" dist/* --title "RefDesk $TAG" --notes-file notes.md --target "$GITHUB_SHA"
 
   # Publishes every crate to crates.io with Trusted Publishing: GitHub's OIDC token is
   # exchanged for a short-lived crates.io token, so no secret is stored. Each crate needs
