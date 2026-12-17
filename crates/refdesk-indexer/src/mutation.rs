@@ -780,6 +780,17 @@ mod tests {
         assert_consistent(&store2);
     }
 
+    #[test]
+    fn export_refuses_a_source_that_was_never_indexed() {
+        let (_dir, cfg, _site, src) = setup(); // registered, not indexed
+        let out = cfg.data_dir.join("pending.rdpack");
+        assert!(matches!(
+            crate::pack::export(&cfg, &src, &out),
+            Err(RefDeskError::InvalidInput(_))
+        ));
+        assert!(!out.exists(), "no pack written");
+    }
+
     /// Re-seal a pack after editing it, so only the deeper checks can catch the edit.
     fn resealed(
         good: &str,

@@ -84,6 +84,12 @@ pub fn export(cfg: &Config, source_id: &str, out: &Path) -> Result<Manifest> {
         cfg.storage.sqlite_busy_timeout_ms,
     )?;
     let (source, docs) = db.snapshot(source_id)?;
+    if !packable(source.status) {
+        return Err(RefDeskError::InvalidInput(format!(
+            "{} is {}; only an indexed source can be exported. Run `refdesk index {}` first",
+            source.id, source.status, source.id
+        )));
+    }
     let line = |l: &Line| serde_json::to_string(l).expect("pack lines serialize") + "\n";
     // ponytail: the body is built in memory; stream it if packs reach gigabytes.
     let mut body = line(&Line::Source {
@@ -198,15 +204,12 @@ fn parse_body(body: &str, manifest: Manifest, limits: &Storage) -> Result<Pack> 
         return Err(invalid("source line doesn't match the manifest"));
     }
     check_name(&name)?;
-    // An import is never mid-crawl: only a finished index can be packed.
-    let status = match status.parse::<SourceStatus>().map_err(invalid)? {
-        s @ (SourceStatus::Indexed | SourceStatus::PartiallyIndexed) => s,
-        s => {
-            return Err(invalid(format!(
-                "a pack can't hold a source with status {s}"
-            )));
-        }
-    };
+    let status = status.parse::<SourceStatus>().map_err(invalid)?;
+    if !packable(status) {
+        return Err(invalid(format!(
+            "a pack can't hold a source with status {status}"
+        )));
+    }
     check_time(last_indexed_at.as_deref())?;
     let scope = Scope::new(&base);
     let source_id = stable_id("src", &[base.as_str()]);
@@ -307,6 +310,15 @@ fn parse_body(body: &str, manifest: Manifest, limits: &Storage) -> Result<Pack> 
         source,
         documents,
     })
+}
+
+/// Only a finished index can be packed, so an import is never mid-crawl. Export and import
+/// share this rule, so export never writes a pack that import would reject.
+fn packable(status: SourceStatus) -> bool {
+    matches!(
+        status,
+        SourceStatus::Indexed | SourceStatus::PartiallyIndexed
+    )
 }
 
 /// A source name shown to users and agents: 1–200 characters, no control characters
