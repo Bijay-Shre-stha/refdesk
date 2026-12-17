@@ -18,31 +18,42 @@
 
 ## Tasks
 
-- [ ] `pack export <source> [-o path]`:
+- [x] `pack export <source> [-o path]`:
   - read-only, so no writer lock
   - reads one consistent SQLite snapshot (a single read transaction)
   - writes to a temp file, then renames it into place
-- [ ] `pack import <path> [--as <name>] [--replace]`:
+- [x] `pack import <path> [--as <name>] [--replace]`:
   - takes the writer lock
   - opens an `index_operations` row
   - verifies the manifest, the checksum and the counts **before** writing anything
   - writes rows in short transactions
   - indexes the chunks into Tantivy
   - commits in the order Tantivy → SQLite → generation
-- [ ] Name conflict: refuse by default. `--as` renames the source; `--replace` replaces it through the normal remove-then-index journal path.
-- [ ] Validation, with typed `RefDeskError` errors:
+- [x] Name conflict: refuse by default. `--as` renames the source; `--replace` replaces it through the normal remove-then-index journal path.
+- [x] Validation, with typed `RefDeskError` errors:
   - unknown `format_version` or a newer `schema_version` → clear error
   - checksum or count mismatch → reject
   - oversized pack or line → reject (configurable limit)
   - malformed JSON → reject
   - every chunk must reference a document in the pack, and every document must be under the source's host scope
-- [ ] An imported source keeps its original `fetched_at`/`indexed_at`, and `get_source_status` shows it as imported (field or note), so agents can see how old the data is.
-- [ ] `refresh` on an imported source behaves like any other: it re-crawls under the normal crawler safety rules.
+- [x] An imported source keeps its original `fetched_at`/`indexed_at`, and `get_source_status` shows it as imported (field or note), so agents can see how old the data is.
+- [x] `refresh` on an imported source behaves like any other: it re-crawls under the normal crawler safety rules.
+
+### Notes from the build
+
+- Conflicts are by base URL, because `sources.base_url` is unique and the source ID derives from it. `--as` only renames; replacing an existing source needs `--replace`.
+- A pack carries no IDs. The importer derives source, document and chunk IDs from the URLs, recomputes each `content_hash`, and rejects any URL that isn't already canonical.
+- `--replace` is one journaled op, not `remove` followed by an import as planned: Tantivy drops the old documents and adds the new ones in one commit, then one SQLite transaction swaps the source. Two separate ops would lose the source permanently if the import failed after the remove (found in review).
+- Validation beyond the list above: the reader stops one byte past `pack_max_bytes` even when the file reports no size (a FIFO, `/dev/zero`). It also checks names (1–200 characters, no control characters), status (`indexed` or `partially_indexed` only), timestamps (`YYYY-MM-DDTHH:MM:SSZ`) and each chunk's `word_count`. The CLI runs `add`'s URL check on the base URL, which blocks private and loopback addresses. The checksum catches damage, not forgery, and the CLI and README say so.
+- Migrations take an IMMEDIATE transaction (only when one is due), so two processes starting together on an old database can't both run one.
+- Rows land in one SQLite transaction after the Tantivy commit, the same as `index`. The transaction spans no network I/O, so it stays short.
+- `imported_at` needed migration v2 (`ALTER TABLE sources ADD COLUMN imported_at`). Read-only opens refuse an unmigrated database, so the CHANGELOG tells upgraders to run `refdesk doctor` once.
+- The pack's source line has no per-source config, because sources don't have any (all crawl settings are global).
 
 ## Done when
 
-- [ ] Round trip: index a local-server site, export it, import it into a fresh data dir. Search results and `get_document` output are identical.
-- [ ] Tampered packs are rejected and the index is left untouched: a flipped byte, a truncated file, a count mismatch, a newer schema, a chunk pointing at a missing document, and an out-of-scope URL.
-- [ ] Crash during import (kill after the Tantivy commit) → the next start detects the incomplete op and recovers or asks for repair (§6.5).
-- [ ] Import while `serve` is running → the server picks up the new generation; there is no torn read.
-- [ ] `ponytail:ponytail-review` and `/ecc:rust-review` are clean. Commit-and-push checkpoint.
+- [x] Round trip: index a local-server site, export it, import it into a fresh data dir. Search results and `get_document` output are identical.
+- [x] Tampered packs are rejected and the index is left untouched: a flipped byte, a truncated file, a count mismatch, a newer schema, a chunk pointing at a missing document, and an out-of-scope URL.
+- [x] Crash during import (kill after the Tantivy commit) → the next start detects the incomplete op and recovers or asks for repair (§6.5).
+- [x] Import while `serve` is running → the server picks up the new generation; there is no torn read.
+- [x] `ponytail:ponytail-review` and `/ecc:rust-review` are clean. Commit-and-push checkpoint.

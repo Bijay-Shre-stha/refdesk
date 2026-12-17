@@ -12,6 +12,8 @@ pub struct DocumentationSource {
     pub updated_at: String,
     pub last_indexed_at: Option<String>,
     pub status: SourceStatus,
+    /// When this source was loaded from an offline pack; cleared by the next successful refresh.
+    pub imported_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

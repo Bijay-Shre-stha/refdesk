@@ -138,6 +138,7 @@ impl RefDeskServer {
             "name": s.name,
             "status": s.status.as_str(),
             "last_indexed_at": s.last_indexed_at,
+            "imported_at": s.imported_at,
             "document_count": document_count,
             "chunk_count": chunk_count,
             "last_crawl": last_crawl,
@@ -202,6 +203,7 @@ impl RefDeskServer {
                         "base_url": s.base_url,
                         "status": s.status.as_str(),
                         "last_indexed_at": s.last_indexed_at,
+                        "imported_at": s.imported_at,
                     })
                 })
                 .collect();

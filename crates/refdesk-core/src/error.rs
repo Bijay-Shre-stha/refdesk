@@ -31,6 +31,8 @@ pub enum RefDeskError {
     ChunkNotFound(String),
     #[error("Invalid input: {0}")]
     InvalidInput(String),
+    #[error("Invalid pack: {0}")]
+    InvalidPack(String),
     #[error("Invalid configuration:\n{0}")]
     InvalidConfiguration(String),
     #[error(

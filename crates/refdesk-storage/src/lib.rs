@@ -13,7 +13,8 @@ use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension, Row, params}
 
 /// Schema migrations, applied in order; `PRAGMA user_version` records how many have run.
 /// Never edit a shipped entry: append a new one.
-const MIGRATIONS: &[&str] = &[r#"
+const MIGRATIONS: &[&str] = &[
+    r#"
 CREATE TABLE sources (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -81,7 +82,17 @@ CREATE INDEX idx_crawl_runs_source ON crawl_runs(source_id, started_at);
 CREATE INDEX idx_crawl_errors_run ON crawl_errors(crawl_run_id);
 CREATE INDEX idx_index_operations_status ON index_operations(status);
 INSERT INTO index_metadata(key, value) VALUES ('generation', '0'), ('schema_version', '1');
-"#];
+"#,
+    r#"
+ALTER TABLE sources ADD COLUMN imported_at TEXT;
+"#,
+];
+
+/// A document with all of its chunks, the unit every commit writes.
+pub type DocumentWithChunks = (Document, Vec<DocumentChunk>);
+
+/// The metadata schema version: how many migrations a current database has run.
+pub const SCHEMA_VERSION: usize = MIGRATIONS.len();
 
 /// UTC RFC 3339, produced by SQLite itself so every timestamp has one format.
 const NOW: &str = "strftime('%Y-%m-%dT%H:%M:%SZ', 'now')";
@@ -257,6 +268,13 @@ impl Db {
             .map_err(db)
     }
 
+    /// The current time in the one timestamp format every row uses (UTC, RFC 3339).
+    pub fn now(&self) -> Result<String> {
+        self.conn
+            .query_row(&format!("SELECT {NOW}"), [], |r| r.get(0))
+            .map_err(db)
+    }
+
     pub fn generation(&self) -> Result<u64> {
         let v = self.meta("generation")?.unwrap_or_default();
         v.parse()
@@ -395,7 +413,7 @@ pub struct IndexRow {
 pub struct SourceCommit<'a> {
     pub source_id: &'a str,
     /// Changed or new documents; each one's chunks are replaced wholesale.
-    pub upserts: &'a [(Document, Vec<DocumentChunk>)],
+    pub upserts: &'a [DocumentWithChunks],
     /// Stale document IDs to delete (their chunks cascade).
     pub deletes: &'a [String],
     pub status: SourceStatus,
@@ -457,63 +475,48 @@ impl Db {
                  FROM documents WHERE id = ?1",
             )
             .map_err(db)?
-            .query_row([document_id], |r| {
-                Ok(Document {
-                    id: r.get(0)?,
-                    source_id: r.get(1)?,
-                    url: r.get(2)?,
-                    title: r.get(3)?,
-                    content: r.get(4)?,
-                    content_hash: r.get(5)?,
-                    indexed_at: r.get(6)?,
-                    updated_at: r.get(7)?,
-                })
-            })
+            .query_row([document_id], row_to_document)
             .optional()
             .map_err(db)?
             .ok_or_else(|| RefDeskError::DocumentNotFound(document_id.to_string()))
     }
 
+    /// One source with every document and its chunks, read in a single transaction so an
+    /// export never mixes two generations. Read-only: works on a read-only connection.
+    // ponytail: loads the whole source into memory; stream it if packs reach gigabytes.
+    pub fn snapshot(
+        &self,
+        source_id: &str,
+    ) -> Result<(DocumentationSource, Vec<DocumentWithChunks>)> {
+        let tx = self.conn.unchecked_transaction().map_err(db)?;
+        let source = self.get_source(source_id)?;
+        let mut docs: Vec<DocumentWithChunks> = {
+            let mut stmt = tx
+                .prepare(
+                    "SELECT id, source_id, url, title, content, content_hash, indexed_at, updated_at
+                     FROM documents WHERE source_id = ?1 ORDER BY id",
+                )
+                .map_err(db)?;
+            let rows = stmt
+                .query_map([source_id], |r| Ok((row_to_document(r)?, Vec::new())))
+                .map_err(db)?;
+            rows.collect::<rusqlite::Result<_>>().map_err(db)?
+        };
+        // index_rows orders by (document_id, chunk_index), the same order as `docs`.
+        let mut rows = self.index_rows(Some(source_id))?.into_iter().peekable();
+        for (d, chunks) in &mut docs {
+            while let Some(r) = rows.next_if(|r| r.chunk.document_id == d.id) {
+                chunks.push(r.chunk);
+            }
+        }
+        tx.commit().map_err(db)?;
+        Ok((source, docs))
+    }
+
     /// Apply one index/refresh and return the new generation. One transaction.
     pub fn commit_source(&self, op_id: &str, c: &SourceCommit) -> Result<u64> {
         self.commit_metadata(op_id, OpStatus::MetadataCommitted, None, || {
-            let upsert = format!(
-                "INSERT INTO documents (id, source_id, url, title, content, content_hash,
-                                        indexed_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, {NOW}, {NOW})
-                 ON CONFLICT(id) DO UPDATE SET url = excluded.url, title = excluded.title,
-                    content = excluded.content, content_hash = excluded.content_hash,
-                    indexed_at = excluded.indexed_at, updated_at = excluded.updated_at"
-            );
-            for (d, chunks) in c.upserts {
-                self.conn
-                    .execute(
-                        &upsert,
-                        params![d.id, d.source_id, d.url, d.title, d.content, d.content_hash],
-                    )
-                    .map_err(db)?;
-                self.conn
-                    .execute("DELETE FROM chunks WHERE document_id = ?1", [&d.id])
-                    .map_err(db)?;
-                for k in chunks {
-                    self.conn
-                        .execute(
-                            "INSERT INTO chunks (id, document_id, source_id, chunk_index, heading,
-                                                 content, word_count)
-                             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                            params![
-                                k.id,
-                                k.document_id,
-                                k.source_id,
-                                k.chunk_index,
-                                k.heading,
-                                k.content,
-                                k.word_count
-                            ],
-                        )
-                        .map_err(db)?;
-                }
-            }
+            self.write_documents(c.upserts)?;
             for id in c.deletes {
                 self.conn
                     .execute(
@@ -522,16 +525,104 @@ impl Db {
                     )
                     .map_err(db)?;
             }
-            // A failed crawl keeps the previous `last_indexed_at`.
+            // A failed crawl keeps the previous `last_indexed_at` (and an imported source's mark).
             let sql = format!(
                 "UPDATE sources SET status = ?2, updated_at = {NOW},
-                 last_indexed_at = CASE WHEN ?2 = 'failed' THEN last_indexed_at ELSE {NOW} END
+                 last_indexed_at = CASE WHEN ?2 = 'failed' THEN last_indexed_at ELSE {NOW} END,
+                 imported_at = CASE WHEN ?2 = 'failed' THEN imported_at ELSE NULL END
                  WHERE id = ?1"
             );
             self.conn
                 .execute(&sql, [c.source_id, c.status.as_str()])
                 .map_err(db)?;
             Ok(())
+        })
+    }
+
+    /// Upsert documents and replace each one's chunks wholesale. Runs inside the caller's
+    /// transaction. A document's own `indexed_at`/`updated_at` are kept (import); a crawl
+    /// leaves them unset, so SQLite stamps the current time.
+    fn write_documents(&self, upserts: &[DocumentWithChunks]) -> Result<()> {
+        let upsert = format!(
+            "INSERT INTO documents (id, source_id, url, title, content, content_hash,
+                                    indexed_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, COALESCE(?7, {NOW}), COALESCE(NULLIF(?8, ''), {NOW}))
+             ON CONFLICT(id) DO UPDATE SET url = excluded.url, title = excluded.title,
+                content = excluded.content, content_hash = excluded.content_hash,
+                indexed_at = excluded.indexed_at, updated_at = excluded.updated_at"
+        );
+        for (d, chunks) in upserts {
+            self.conn
+                .execute(
+                    &upsert,
+                    params![
+                        d.id,
+                        d.source_id,
+                        d.url,
+                        d.title,
+                        d.content,
+                        d.content_hash,
+                        d.indexed_at,
+                        d.updated_at
+                    ],
+                )
+                .map_err(db)?;
+            self.conn
+                .execute("DELETE FROM chunks WHERE document_id = ?1", [&d.id])
+                .map_err(db)?;
+            for k in chunks {
+                self.conn
+                    .execute(
+                        "INSERT INTO chunks (id, document_id, source_id, chunk_index, heading,
+                                             content, word_count)
+                         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                        params![
+                            k.id,
+                            k.document_id,
+                            k.source_id,
+                            k.chunk_index,
+                            k.heading,
+                            k.content,
+                            k.word_count
+                        ],
+                    )
+                    .map_err(db)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Insert an imported source with its documents and chunks, in one transaction with the
+    /// generation bump. A source with the same ID goes first (its rows cascade), so `--replace`
+    /// swaps old for new in this one transaction; the caller has already refused a plain conflict.
+    pub fn commit_import(
+        &self,
+        op_id: &str,
+        source: &DocumentationSource,
+        upserts: &[DocumentWithChunks],
+    ) -> Result<u64> {
+        self.commit_metadata(op_id, OpStatus::MetadataCommitted, None, || {
+            self.conn
+                .execute("DELETE FROM sources WHERE id = ?1", [&source.id])
+                .map_err(db)?;
+            let sql = format!(
+                "INSERT INTO sources (id, name, base_url, status, created_at, updated_at,
+                                      last_indexed_at, imported_at)
+                 VALUES (?1, ?2, ?3, ?4, {NOW}, {NOW}, ?5, {NOW})"
+            );
+            self.conn
+                .execute(
+                    &sql,
+                    params![
+                        source.id,
+                        source.name,
+                        source.base_url,
+                        source.status.as_str(),
+                        source.last_indexed_at
+                    ],
+                )
+                .map_err(db)?;
+            self.write_documents(upserts)
         })
     }
 
@@ -603,6 +694,20 @@ fn fresh_id(prefix: &str, parts: &[&str]) -> String {
     stable_id(prefix, &all)
 }
 
+/// `id, source_id, url, title, content, content_hash, indexed_at, updated_at`, in that order.
+fn row_to_document(r: &Row) -> rusqlite::Result<Document> {
+    Ok(Document {
+        id: r.get(0)?,
+        source_id: r.get(1)?,
+        url: r.get(2)?,
+        title: r.get(3)?,
+        content: r.get(4)?,
+        content_hash: r.get(5)?,
+        indexed_at: r.get(6)?,
+        updated_at: r.get(7)?,
+    })
+}
+
 const INDEX_ROW_COLUMNS: &str =
     "SELECT d.url, d.title, c.id, c.document_id, c.source_id, c.chunk_index,
             c.heading, c.content, c.word_count
@@ -624,8 +729,8 @@ fn row_to_index_row(r: &Row) -> rusqlite::Result<IndexRow> {
     })
 }
 
-const SOURCE_COLUMNS: &str =
-    "SELECT id, name, base_url, status, created_at, updated_at, last_indexed_at FROM sources";
+const SOURCE_COLUMNS: &str = "SELECT id, name, base_url, status, created_at, updated_at,
+    last_indexed_at, imported_at FROM sources";
 
 fn row_to_source(r: &Row) -> rusqlite::Result<DocumentationSource> {
     let status: String = r.get(3)?;
@@ -639,6 +744,7 @@ fn row_to_source(r: &Row) -> rusqlite::Result<DocumentationSource> {
         created_at: r.get(4)?,
         updated_at: r.get(5)?,
         last_indexed_at: r.get(6)?,
+        imported_at: r.get(7)?,
     })
 }
 
@@ -648,20 +754,31 @@ fn user_version(conn: &Connection) -> Result<usize> {
 }
 
 fn migrate(conn: &mut Connection) -> Result<()> {
-    let current = user_version(conn)?;
-    if current > MIGRATIONS.len() {
-        return Err(RefDeskError::DatabaseError(format!(
-            "metadata database schema v{current} is newer than this refdesk supports (v{}); upgrade refdesk",
-            MIGRATIONS.len()
-        )));
+    // Up to date: no write lock needed, so opening never waits on another writer.
+    if user_version(conn)? == MIGRATIONS.len() {
+        return Ok(());
     }
-    for (i, sql) in MIGRATIONS.iter().enumerate().skip(current) {
-        let tx = conn.transaction().map_err(db)?;
+    loop {
+        // IMMEDIATE takes the write lock before the version is re-read, so two processes that
+        // start together can't both run the same migration.
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .map_err(db)?;
+        let current = user_version(&tx)?;
+        if current > MIGRATIONS.len() {
+            return Err(RefDeskError::DatabaseError(format!(
+                "metadata database schema v{current} is newer than this refdesk supports (v{}); upgrade refdesk",
+                MIGRATIONS.len()
+            )));
+        }
+        let Some(sql) = MIGRATIONS.get(current) else {
+            return tx.commit().map_err(db);
+        };
         tx.execute_batch(sql).map_err(db)?;
-        tx.pragma_update(None, "user_version", i + 1).map_err(db)?;
+        tx.pragma_update(None, "user_version", current + 1)
+            .map_err(db)?;
         tx.commit().map_err(db)?;
     }
-    Ok(())
 }
 
 #[cfg(test)]

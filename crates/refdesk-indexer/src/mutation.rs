@@ -10,8 +10,8 @@ use std::collections::HashSet;
 use refdesk_chunker::chunk;
 use refdesk_core::config::Chunking;
 use refdesk_core::{
-    Config, CrawlStats, CrawlStatus, Document, DocumentChunk, RefDeskError, Result, SourceStatus,
-    stable_id,
+    Config, CrawlStats, CrawlStatus, Document, DocumentChunk, DocumentationSource, RefDeskError,
+    Result, SourceStatus, stable_id,
 };
 use refdesk_crawler::{CrawlEvent, FetchedPage, NetworkPolicy, crawl};
 use refdesk_storage::{Db, IndexRow, OpStatus, SourceCommit};
@@ -19,6 +19,7 @@ use tantivy::schema::Schema;
 use tantivy::{Index, TantivyDocument, Term};
 use url::Url;
 
+use crate::pack::Pack;
 use crate::{WriterLock, open_or_create, open_writer, unavailable};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -268,6 +269,65 @@ impl Store {
             Ok(generation)
         })();
         result.inspect_err(|_| self.recover_after_error())
+    }
+
+    /// `pack import`: load a validated pack as a new source, named `name` if given.
+    /// An existing source with the same base URL is refused unless `replace` is set. Either
+    /// way it is one journaled op: Tantivy drops the old documents and adds the new ones in
+    /// one commit, then one SQLite transaction swaps the source, rows and generation. A crash
+    /// anywhere recovers to the old content or the new, never to nothing.
+    pub fn import(&self, pack: Pack, name: Option<&str>, replace: bool) -> Result<u64> {
+        let (plan, source) = self.prepare_import(pack, name, replace)?;
+        let generation = self
+            .apply_index(&plan)
+            .and_then(|()| self.db.commit_import(&plan.op, &source, &plan.upserts))
+            .and_then(|g| {
+                self.db
+                    .set_operation_status(&plan.op, OpStatus::Completed, None)?;
+                Ok(g)
+            })
+            .inspect_err(|_| self.recover_after_error())?;
+        tracing::info!(source = %source.id, generation, "Pack imported");
+        Ok(generation)
+    }
+
+    /// Resolve the name conflict and journal the op. Nothing reaches either store yet.
+    fn prepare_import(
+        &self,
+        pack: Pack,
+        name: Option<&str>,
+        replace: bool,
+    ) -> Result<(Plan, DocumentationSource)> {
+        let Pack {
+            mut source,
+            documents,
+            ..
+        } = pack;
+        if let Some(n) = name {
+            source.name = crate::pack::check_name(n)?.to_string();
+        }
+        // The old source's documents leave Tantivy in the same commit the new ones arrive in.
+        let deletes = match self.db.get_source(&source.id) {
+            Ok(_) if replace => self.db.document_hashes(&source.id)?.into_keys().collect(),
+            Ok(existing) => {
+                return Err(RefDeskError::SourceAlreadyExists(format!(
+                    "{} ({}); pass --replace to overwrite it",
+                    existing.base_url, existing.id
+                )));
+            }
+            Err(RefDeskError::SourceNotFound(_)) => Vec::new(),
+            Err(e) => return Err(e),
+        };
+        let plan = Plan {
+            op: self.db.start_operation("import", Some(&source.id))?,
+            source_id: source.id.clone(),
+            upserts: documents,
+            deletes,
+            unchanged: 0,
+            status: source.status,
+            stats: CrawlStats::default(),
+        };
+        Ok((plan, source))
     }
 
     /// Finish every op that never reached `completed`/`failed` by rebuilding its Tantivy
@@ -656,6 +716,270 @@ mod tests {
         drop(w);
         assert!(tantivy_chunk_ids(&store).is_empty());
         store.repair().unwrap();
+        assert!(!assert_consistent(&store).is_empty());
+    }
+
+    // ---- offline packs (phase 9) ----
+
+    fn fresh() -> (tempfile::TempDir, Config) {
+        let dir = tempfile::tempdir().unwrap();
+        let cfg = Config {
+            data_dir: dir.path().to_path_buf(),
+            ..Config::default()
+        };
+        (dir, cfg)
+    }
+
+    /// Index the test site, export it, and return the pack path.
+    fn indexed_pack(cfg: &Config, src: &str) -> std::path::PathBuf {
+        Store::open(cfg)
+            .unwrap()
+            .sync(cfg, src, Mode::Index, LOCAL)
+            .unwrap();
+        let path = cfg.data_dir.join("out.rdpack");
+        crate::pack::export(cfg, src, &path).unwrap();
+        path
+    }
+
+    fn read_pack(path: &std::path::Path, cfg: &Config) -> Pack {
+        crate::pack::read(path, &cfg.storage).unwrap()
+    }
+
+    #[test]
+    fn pack_round_trip_replace_and_refresh() {
+        let (_dir, cfg, _site, src) = setup();
+        let path = indexed_pack(&cfg, &src);
+        let (_d2, cfg2) = fresh();
+        let store2 = Store::open(&cfg2).unwrap();
+        store2.import(read_pack(&path, &cfg2), None, false).unwrap();
+
+        let store1 = Store::open(&cfg).unwrap();
+        let (s1, d1) = store1.db.snapshot(&src).unwrap();
+        let (s2, d2) = store2.db.snapshot(&src).unwrap();
+        assert_eq!(d1, d2, "documents, chunks and timestamps survive the trip");
+        assert_eq!((s2.name.as_str(), s2.status), (s1.name.as_str(), s1.status));
+        assert_eq!(s2.last_indexed_at, s1.last_indexed_at);
+        assert!(s1.imported_at.is_none() && s2.imported_at.is_some());
+        assert_eq!(assert_consistent(&store2), assert_consistent(&store1));
+
+        // Same base URL again: refused by default, replaced (and renamed) on request.
+        assert!(matches!(
+            store2.import(read_pack(&path, &cfg2), None, false),
+            Err(RefDeskError::SourceAlreadyExists(_))
+        ));
+        store2
+            .import(read_pack(&path, &cfg2), Some("renamed"), true)
+            .unwrap();
+        assert_eq!(store2.db.get_source(&src).unwrap().name, "renamed");
+        assert_eq!(assert_consistent(&store2), assert_consistent(&store1));
+
+        // Refresh treats an imported source like any other, and the import mark goes away.
+        drop(store1);
+        store2.sync(&cfg2, &src, Mode::Refresh, LOCAL).unwrap();
+        assert!(store2.db.get_source(&src).unwrap().imported_at.is_none());
+        assert_consistent(&store2);
+    }
+
+    /// Re-seal a pack after editing it, so only the deeper checks can catch the edit.
+    fn resealed(
+        good: &str,
+        edit: impl FnOnce(&mut serde_json::Value, &mut Vec<serde_json::Value>),
+    ) -> String {
+        let mut lines = good.lines().map(|l| serde_json::from_str(l).unwrap());
+        let mut manifest: serde_json::Value = lines.next().unwrap();
+        let mut body: Vec<serde_json::Value> = lines.collect();
+        edit(&mut manifest, &mut body);
+        let body: String = body.iter().map(|v| format!("{v}\n")).collect();
+        manifest["body_sha256"] = crate::pack::sha256_hex(body.as_bytes()).into();
+        format!("{manifest}\n{body}")
+    }
+
+    fn first<'a>(lines: &'a mut [serde_json::Value], kind: &str) -> &'a mut serde_json::Value {
+        lines.iter_mut().find(|l| l["type"] == kind).unwrap()
+    }
+
+    #[test]
+    fn tampered_packs_are_rejected_before_any_write() {
+        let (_dir, cfg, _site, src) = setup();
+        let path = indexed_pack(&cfg, &src);
+        let good = std::fs::read_to_string(&path).unwrap();
+        let (_d2, cfg2) = fresh();
+        let mut flipped = good.clone().into_bytes();
+        let n = flipped.len() - 10;
+        flipped[n] ^= 1;
+
+        let cases: Vec<(&str, Vec<u8>)> = vec![
+            ("flipped byte", flipped),
+            ("truncated", good.as_bytes()[..good.len() / 2].to_vec()),
+            ("no manifest", b"not a pack".to_vec()),
+            (
+                "count mismatch",
+                resealed(&good, |m, _| {
+                    m["chunks"] = (m["chunks"].as_u64().unwrap() + 1).into()
+                })
+                .into_bytes(),
+            ),
+            (
+                "newer schema",
+                resealed(&good, |m, _| {
+                    m["schema_version"] = (refdesk_storage::SCHEMA_VERSION + 1).into()
+                })
+                .into_bytes(),
+            ),
+            (
+                "unknown format version",
+                resealed(&good, |m, _| m["format_version"] = 99.into()).into_bytes(),
+            ),
+            (
+                "chunk pointing at a missing document",
+                resealed(&good, |m, l| {
+                    first(l, "chunk")["document_url"] =
+                        format!("{}missing", m["root_url"].as_str().unwrap()).into()
+                })
+                .into_bytes(),
+            ),
+            (
+                "out-of-scope URL",
+                resealed(&good, |_, l| {
+                    first(l, "document")["url"] = "https://elsewhere.example/page".into()
+                })
+                .into_bytes(),
+            ),
+            (
+                "non-canonical URL",
+                resealed(&good, |_, l| {
+                    let u = format!("{}#frag", first(l, "document")["url"].as_str().unwrap());
+                    first(l, "document")["url"] = u.into()
+                })
+                .into_bytes(),
+            ),
+            ("malformed line", {
+                let s = resealed(&good, |_, _| {});
+                let (head, body) = s.split_once('\n').unwrap();
+                let body = format!("{body}{{\"type\": chunk\n");
+                let mut m: serde_json::Value = serde_json::from_str(head).unwrap();
+                m["body_sha256"] = crate::pack::sha256_hex(body.as_bytes()).into();
+                format!("{m}\n{body}").into_bytes()
+            }),
+            (
+                "mid-crawl status",
+                resealed(&good, |_, l| l[0]["status"] = "crawling".into()).into_bytes(),
+            ),
+            (
+                "bad timestamp",
+                resealed(&good, |_, l| {
+                    first(l, "document")["updated_at"] = "yesterday".into()
+                })
+                .into_bytes(),
+            ),
+            (
+                "control character in the name",
+                resealed(&good, |m, l| {
+                    m["source_name"] = "evil\u{1b}[2J".into();
+                    l[0]["name"] = "evil\u{1b}[2J".into()
+                })
+                .into_bytes(),
+            ),
+            (
+                "wrong word count",
+                resealed(&good, |_, l| first(l, "chunk")["word_count"] = 9999.into()).into_bytes(),
+            ),
+            (
+                "two sources",
+                resealed(&good, |_, l| {
+                    let s = l[0].clone();
+                    l.push(s)
+                })
+                .into_bytes(),
+            ),
+        ];
+        let target = cfg2.data_dir.join("t.rdpack");
+        for (name, bytes) in cases {
+            std::fs::write(&target, bytes).unwrap();
+            let r = crate::pack::read(&target, &cfg2.storage);
+            assert!(
+                matches!(r, Err(RefDeskError::InvalidPack(_))),
+                "{name}: {r:?}"
+            );
+        }
+
+        // Size limits: the whole file, and one line.
+        let mut small = cfg2.storage.clone();
+        small.pack_max_bytes = 100;
+        small.pack_max_line_bytes = 100;
+        assert!(matches!(
+            crate::pack::read(&path, &small),
+            Err(RefDeskError::InvalidPack(_))
+        ));
+        small.pack_max_bytes = u64::MAX;
+        assert!(matches!(
+            crate::pack::read(&path, &small),
+            Err(RefDeskError::InvalidPack(_))
+        ));
+
+        // The untouched pack still reads, and nothing reached the target data dir.
+        assert!(crate::pack::read(&path, &cfg2.storage).is_ok());
+        let store2 = Store::open(&cfg2).unwrap();
+        assert_eq!(store2.db.generation().unwrap(), 0);
+        assert!(store2.db.list_sources().unwrap().is_empty());
+    }
+
+    /// `--replace` is one op: a crash after its Tantivy commit keeps the old source intact.
+    #[test]
+    fn crash_during_replace_keeps_the_old_source() {
+        let (_dir, cfg, site, src) = setup();
+        let path = indexed_pack(&cfg, &src);
+        site.set("/b", 200, page("b", "bravo", ""));
+        let fresh_pack = {
+            let store = Store::open(&cfg).unwrap();
+            store.sync(&cfg, &src, Mode::Refresh, LOCAL).unwrap();
+            let p = cfg.data_dir.join("new.rdpack");
+            crate::pack::export(&cfg, &src, &p).unwrap();
+            // Put the old content back, then try to replace it with the new pack.
+            store.import(read_pack(&path, &cfg), None, true).unwrap();
+            assert!(!rows_contain(&store, &src, "bravo"));
+            p
+        };
+        {
+            let store = Store::open(&cfg).unwrap();
+            let (plan, _) = store
+                .prepare_import(read_pack(&fresh_pack, &cfg), None, true)
+                .unwrap();
+            store.apply_index(&plan).unwrap();
+        } // crash between the Tantivy and SQLite commits
+
+        let store = Store::open(&cfg).unwrap();
+        assert!(store.db.incomplete_operations().unwrap().is_empty());
+        assert!(store.db.get_source(&src).is_ok(), "replace lost the source");
+        assert!(rows_contain(&store, &src, "alphab"), "old content lost");
+        assert!(!rows_contain(&store, &src, "bravo"));
+        assert_consistent(&store);
+    }
+
+    #[test]
+    fn crash_after_the_import_tantivy_commit_is_recovered() {
+        let (_dir, cfg, _site, src) = setup();
+        let path = indexed_pack(&cfg, &src);
+        let (_d2, cfg2) = fresh();
+        {
+            let store = Store::open(&cfg2).unwrap();
+            let (plan, _) = store
+                .prepare_import(read_pack(&path, &cfg2), None, false)
+                .unwrap();
+            store.apply_index(&plan).unwrap();
+            assert!(!tantivy_chunk_ids(&store).is_empty());
+        } // crash: Tantivy has the chunks, SQLite has nothing, the op is open
+
+        let store = Store::open(&cfg2).unwrap(); // recovers
+        assert!(store.db.incomplete_operations().unwrap().is_empty());
+        assert!(store.db.generation().unwrap() > 0);
+        assert!(assert_consistent(&store).is_empty(), "stray entries kept");
+        assert!(matches!(
+            store.db.get_source(&src),
+            Err(RefDeskError::SourceNotFound(_))
+        ));
+        // The import can simply be run again.
+        store.import(read_pack(&path, &cfg2), None, false).unwrap();
         assert!(!assert_consistent(&store).is_empty());
     }
 }

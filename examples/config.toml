@@ -34,3 +34,5 @@ reader_reload_interval_secs = 2  # accepted but unused: the server checks for ne
 
 [storage]
 sqlite_busy_timeout_ms = 5000
+pack_max_bytes = 268435456      # largest pack `refdesk pack import` reads (256 MiB; import needs about 3x this in memory)
+pack_max_line_bytes = 16777216  # largest single document or chunk line in a pack (16 MiB)
