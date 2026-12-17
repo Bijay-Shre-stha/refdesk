@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.2.0]
+
 ### Added
 
 - Offline packs: `refdesk pack export <source-id>` writes one source to a single checksummed file, and `refdesk pack import <file>` loads it on another machine without network access. Imports are journaled like `index`, and every pack is validated (format and schema version, checksum, counts, URL scope, line and file size limits) before anything is written.
