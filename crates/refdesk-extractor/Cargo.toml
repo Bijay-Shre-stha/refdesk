@@ -8,5 +8,5 @@ repository.workspace = true
 readme.workspace = true
 
 [dependencies]
-refdesk-core = { version = "0.2.0", path = "../refdesk-core" }
+refdesk-core = { version = "0.3.0", path = "../refdesk-core" }
 scraper = "0.29.0"

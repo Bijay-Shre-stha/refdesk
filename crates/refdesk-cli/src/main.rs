@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::time::Duration;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -9,6 +10,8 @@ use refdesk_search::SearchService;
 use refdesk_storage::Db;
 use tracing_subscriber::EnvFilter;
 use url::Url;
+
+mod update;
 
 /// A local reference desk for your documentation.
 #[derive(Parser)]
@@ -64,6 +67,12 @@ enum Command {
     /// Export a source to an offline pack, or import one
     #[command(subcommand)]
     Pack(PackCommand),
+    /// Update refdesk to the latest GitHub release
+    Update {
+        /// Only print the current and latest version
+        #[arg(long)]
+        check: bool,
+    },
     /// Display version
     Version,
 }
@@ -122,6 +131,23 @@ fn main() -> Result<()> {
         .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stderr()))
         .init();
     cfg.ensure_layout()?;
+
+    // `serve` never touches the network or the cache; stdout stays clean (the notice is stderr).
+    let quiet = matches!(cli.command, Command::Serve | Command::Update { .. });
+    if !quiet && std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+        let cache = cfg.data_dir.join("update-check.json");
+        let now = time::OffsetDateTime::now_utc();
+        let fetch = || update::latest(update::GITHUB_API, Duration::from_secs(2)).ok();
+        if let Some(n) = update::notice(
+            cfg.general.update_check,
+            &cache,
+            now,
+            update::CURRENT,
+            fetch,
+        ) {
+            eprintln!("{n}");
+        }
+    }
 
     match cli.command {
         Command::Doctor { repair } => doctor(&cfg, repair),
@@ -269,8 +295,36 @@ fn main() -> Result<()> {
             Ok(())
         }
         Command::Serve => Ok(refdesk_mcp::serve(cfg)?),
+        Command::Update { check } => self_update(&cfg, check),
         Command::Version => unreachable!("handled above"),
     }
+}
+
+fn self_update(cfg: &Config, check: bool) -> Result<()> {
+    let current = update::CURRENT;
+    if check {
+        let latest = update::latest(update::GITHUB_API, Duration::from_secs(30))?;
+        println!("current: {current}\nlatest:  {latest}");
+        return Ok(());
+    }
+    let exe = std::env::current_exe()?;
+    let cargo_home = std::env::var_os("CARGO_HOME").map(PathBuf::from);
+    if update::installed_by_cargo(&exe, cargo_home) {
+        println!("Installed with cargo; run: cargo install refdesk");
+        return Ok(());
+    }
+    // Lock the default data dir too: an `index` there must not see its binary swapped.
+    let mut dirs = vec![cfg.data_dir.clone()];
+    if let Ok(default) = Config::load(None)
+        && default.data_dir != cfg.data_dir
+    {
+        dirs.push(default.data_dir);
+    }
+    match update::update(&dirs, update::GITHUB_API, &exe, current)? {
+        Some(new) => println!("Updated {current} → {new}"),
+        None => println!("refdesk {current} is up to date"),
+    }
+    Ok(())
 }
 
 fn print_json(v: &impl serde::Serialize) -> Result<()> {

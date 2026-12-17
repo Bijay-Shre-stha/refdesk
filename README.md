@@ -90,6 +90,17 @@ cargo install refdesk
 
 This installs `refdesk` into `~/.cargo/bin`. Either way, check it with `refdesk version`.
 
+### Updating
+
+```bash
+refdesk update --check   # print the current and latest version, change nothing
+refdesk update           # download the latest release, verify it against SHA256SUMS.txt, replace the binary
+```
+
+`refdesk update` waits for no one: if an `index`, `refresh`, `remove` or `pack import` is running, it refuses and asks you to retry. If you installed with cargo, run `cargo install refdesk` instead; `refdesk update` leaves cargo's copy alone.
+
+Other commands print a one-line notice on stderr, at most once a day, when a newer release exists. `refdesk serve` never checks. To turn the notice off, set `update_check = false` under `[general]` in `config.toml`.
+
 ## Quick start
 
 ```bash
@@ -114,6 +125,7 @@ Then connect your assistant (see [MCP integration](#mcp-integration)).
 | `refdesk get chunk <chunk-id>` | One complete chunk |
 | `refdesk get document <document-id> [--offset <n>] [--max-chars <n>]` | One page of a document |
 | `refdesk serve` | Start the read-only MCP server (stdio) |
+| `refdesk update [--check]` | Update to the latest release (see [Updating](#updating)) |
 | `refdesk doctor [--repair]` | Check storage; `--repair` rebuilds the index from SQLite |
 | `refdesk pack export <source-id> [-o file.rdpack]` | Write one source to a portable, checksummed pack |
 | `refdesk pack import <file> [--as <name>] [--replace]` | Load a pack on another machine, with no network access. The checksum catches damage, not forgery: import only packs you trust |
@@ -199,9 +211,9 @@ The full specification is [docs/refdesk.md](docs/refdesk.md). The build phases a
 ## Roadmap
 
 Shipped in v0.2.0: **shareable offline packs** (`refdesk pack export` / `pack import`).
+Shipped in v0.3.0: **self-update** (`refdesk update`, checked against `SHA256SUMS.txt`).
 
 Next:
-- **Self-update:** `refdesk update` replaces the binary with the latest release after checking it against `SHA256SUMS.txt`.
 - **Rust docs desk:** register docs.rs pages for the exact crate versions in a `Cargo.lock`.
 
 Later, from spec §24: local Markdown and Git ingestion, hybrid search with local embeddings, a TUI.

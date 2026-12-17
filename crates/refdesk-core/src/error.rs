@@ -39,6 +39,16 @@ pub enum RefDeskError {
         "An incomplete indexing operation was detected.\nRun `refdesk doctor` to inspect the index state."
     )]
     RecoveryRequired,
+    #[error("Update failed: {0}")]
+    UpdateFailed(String),
+    #[error("Update refused, nothing was replaced: {0}")]
+    UpdateChecksum(String),
+    #[error(
+        "No release binary for this platform ({0}).\nInstall from source instead: cargo install refdesk"
+    )]
+    UpdateNoAsset(String),
+    #[error("Could not replace the refdesk binary: {0}")]
+    UpdateReplaceFailed(String),
     #[error(transparent)]
     Io(#[from] std::io::Error),
 }
