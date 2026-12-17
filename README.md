@@ -20,9 +20,37 @@ AI coding assistants guess when they don't have the docs for the library version
 
 ## Performance
 
+[![RefDesk performance: 49 ms cold start, 2.0 ms search p50, 8 MiB idle memory, 18.9 MB binary](docs/refdesk-metrics.svg)](docs/benchmarks.md)
+
+<details>
+<summary>Same numbers as a table</summary>
+
+| Metric | RefDesk |
+|---|---|
+| Cold start to `tools/list` (median of 10) | 49 ms |
+| Idle memory (RSS) | 8 MiB |
+| Peak memory during queries | 15 MiB |
+| `search_docs` latency p50 / p95 (200 calls) | 2.0 ms / 12.8 ms |
+| Index size on disk | 9.8 MB |
+| Index time (network-bound) | 33 s |
+| Binary size | 18.9 MB, no runtime needed |
+
+</details>
+
+### Comparison
+
+Against [docs-mcp-server](https://github.com/arabold/docs-mcp-server), the closest open-source equivalent, with the same site, queries and machine (full-text search only):
+
 [![RefDesk vs docs-mcp-server: 101× faster cold start, 43× less idle memory, 13× faster search (p50), 27× smaller install](docs/benchmark.svg)](docs/benchmarks.md)
 
-On one laptop (i5-1035G1, Windows 11), serving the 113-page Rust book over MCP: RefDesk starts in about 50 ms, idles at 8 MiB of memory and answers `search_docs` in 2 ms (p50). That's against about 4.9 s, 349 MiB and 25 ms for docs-mcp-server with full-text search. See [docs/benchmarks.md](docs/benchmarks.md) for the method, every number and the caveats.
+| Metric | RefDesk | docs-mcp-server |
+|---|---|---|
+| Cold start | 49 ms | 4,915 ms |
+| Idle memory | 8 MiB | 349 MiB |
+| Search p50 / p95 | 2.0 / 12.8 ms | 24.5 / 42.0 ms |
+| Install size | 18.9 MB binary | 514 MB `node_modules`, plus Node |
+
+See [docs/benchmarks.md](docs/benchmarks.md) for the method, every number and the caveats.
 
 ## Safe to hand to an agent
 

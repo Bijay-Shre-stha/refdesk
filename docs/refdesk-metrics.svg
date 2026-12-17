@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="t d">
+<title id="t">RefDesk performance</title>
+<desc id="d">Serving the 113-page Rust book over MCP stdio on an i5-1035G1 laptop, Windows 11. Cold start: 49 ms (to tools/list, median of 10); Search latency p50: 2.0 ms (search_docs, 200 calls); Search latency p95: 12.8 ms (search_docs, 200 calls); Idle memory: 8 MiB (RSS, index loaded); Peak memory: 15 MiB (RSS during queries); Binary size: 18.9 MB (single file, no runtime); Index on disk: 9.8 MB (113 pages, 2,029 chunks); Index time: 33 s (network-bound, defaults).</desc>
+<style>
+  svg { --surface:#ffffff; --tile:#fafafa; --text-1:#191919; --text-2:#666666; --rule:#e5e5e5; --s1:#257de0; }
+  @media (prefers-color-scheme: dark) {
+    svg { --surface:#191919; --tile:#202020; --text-1:#efefef; --text-2:#9c9c9c; --rule:#333333; --s1:#338ced; }
+  }
+  text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--text-1); }
+  .bg { fill: var(--surface); } .tile { fill: var(--tile); stroke: var(--rule); } .acc { fill: var(--s1); }
+  .h1 { font-size: 22px; font-weight: 700; } .sub, .lab, .cap, .unit, .note { fill: var(--text-2); }
+  .sub { font-size: 14px; } .lab { font-size: 13px; font-weight: 600; }
+  .val { font-size: 36px; font-weight: 700; fill: var(--text-1); } .unit { font-size: 16px; }
+  .cap, .note { font-size: 12px; }
+</style>
+<rect class="bg" width="960" height="400"/>
+<text class="h1" x="24" y="42">RefDesk performance</text>
+<text class="sub" x="24" y="66">Serving the 113-page Rust book over MCP stdio · i5-1035G1 laptop, Windows 11</text>
+<g transform="translate(24,92)">
+<rect class="tile" width="216" height="124" rx="8"/><rect class="acc" x="16" y="16" width="24" height="4" rx="2"/>
+<text class="lab" x="16" y="42">Cold start</text>
+<text x="16" y="86"><tspan class="val">49</tspan><tspan class="unit" dx="6">ms</tspan></text>
+<text class="cap" x="16" y="108">to tools/list, median of 10</text></g>
+<g transform="translate(256,92)">
+<rect class="tile" width="216" height="124" rx="8"/><rect class="acc" x="16" y="16" width="24" height="4" rx="2"/>
+<text class="lab" x="16" y="42">Search latency p50</text>
+<text x="16" y="86"><tspan class="val">2.0</tspan><tspan class="unit" dx="6">ms</tspan></text>
+<text class="cap" x="16" y="108">search_docs, 200 calls</text></g>
+<g transform="translate(488,92)">
+<rect class="tile" width="216" height="124" rx="8"/><rect class="acc" x="16" y="16" width="24" height="4" rx="2"/>
+<text class="lab" x="16" y="42">Search latency p95</text>
+<text x="16" y="86"><tspan class="val">12.8</tspan><tspan class="unit" dx="6">ms</tspan></text>
+<text class="cap" x="16" y="108">search_docs, 200 calls</text></g>
+<g transform="translate(720,92)">
+<rect class="tile" width="216" height="124" rx="8"/><rect class="acc" x="16" y="16" width="24" height="4" rx="2"/>
+<text class="lab" x="16" y="42">Idle memory</text>
+<text x="16" y="86"><tspan class="val">8</tspan><tspan class="unit" dx="6">MiB</tspan></text>
+<text class="cap" x="16" y="108">RSS, index loaded</text></g>
+<g transform="translate(24,232)">
+<rect class="tile" width="216" height="124" rx="8"/><rect class="acc" x="16" y="16" width="24" height="4" rx="2"/>
+<text class="lab" x="16" y="42">Peak memory</text>
+<text x="16" y="86"><tspan class="val">15</tspan><tspan class="unit" dx="6">MiB</tspan></text>
+<text class="cap" x="16" y="108">RSS during queries</text></g>
+<g transform="translate(256,232)">
+<rect class="tile" width="216" height="124" rx="8"/><rect class="acc" x="16" y="16" width="24" height="4" rx="2"/>
+<text class="lab" x="16" y="42">Binary size</text>
+<text x="16" y="86"><tspan class="val">18.9</tspan><tspan class="unit" dx="6">MB</tspan></text>
+<text class="cap" x="16" y="108">single file, no runtime</text></g>
+<g transform="translate(488,232)">
+<rect class="tile" width="216" height="124" rx="8"/><rect class="acc" x="16" y="16" width="24" height="4" rx="2"/>
+<text class="lab" x="16" y="42">Index on disk</text>
+<text x="16" y="86"><tspan class="val">9.8</tspan><tspan class="unit" dx="6">MB</tspan></text>
+<text class="cap" x="16" y="108">113 pages, 2,029 chunks</text></g>
+<g transform="translate(720,232)">
+<rect class="tile" width="216" height="124" rx="8"/><rect class="acc" x="16" y="16" width="24" height="4" rx="2"/>
+<text class="lab" x="16" y="42">Index time</text>
+<text x="16" y="86"><tspan class="val">33</tspan><tspan class="unit" dx="6">s</tspan></text>
+<text class="cap" x="16" y="108">network-bound, defaults</text></g>
+<text class="note" x="24" y="382">One measured run, 2026-12-17. Method and caveats: docs/benchmarks.md</text>
+</svg>
