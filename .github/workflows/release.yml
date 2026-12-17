@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.1.0 to build the binaries and publish a GitHub Release.
+# Push a tag like v0.1.0 to build the binaries, publish a GitHub Release, then publish the crates to crates.io.
 on:
   push:
     tags: ["v*"]
@@ -89,3 +89,22 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --title "RefDesk $GITHUB_REF_NAME" --notes-file notes.md --verify-tag
+
+  # Publishes every crate to crates.io with Trusted Publishing: GitHub's OIDC token is
+  # exchanged for a short-lived crates.io token, so no secret is stored. Each crate needs
+  # this repository and release.yml added under its Settings → Trusted Publishing.
+  crates-io:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --workspace --locked
