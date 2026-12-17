@@ -31,7 +31,7 @@ AI coding assistants guess when they don't have the docs for the library version
 | Idle memory (RSS) | 8 MiB |
 | Peak memory during queries | 15 MiB |
 | `search_docs` latency p50 / p95 (200 calls) | 2.0 ms / 12.8 ms |
-| Index size on disk | 9.8 MB |
+| Index size on disk | 10.2 MB |
 | Index time (network-bound) | 33 s |
 | Binary size | 18.9 MB, no runtime needed |
 
@@ -41,14 +41,14 @@ AI coding assistants guess when they don't have the docs for the library version
 
 Against [docs-mcp-server](https://github.com/arabold/docs-mcp-server), the closest open-source equivalent, with the same site, queries and machine (full-text search only):
 
-[![RefDesk vs docs-mcp-server: 101× faster cold start, 43× less idle memory, 13× faster search (p50), 27× smaller install](docs/benchmark.svg)](docs/benchmarks.md)
+[![RefDesk vs docs-mcp-server: 101× faster cold start, 43× less idle memory, 13× faster search (p50), 25× smaller install](docs/benchmark.svg)](docs/benchmarks.md)
 
 | Metric | RefDesk | docs-mcp-server |
 |---|---|---|
 | Cold start | 49 ms | 4,915 ms |
 | Idle memory | 8 MiB | 349 MiB |
 | Search p50 / p95 | 2.0 / 12.8 ms | 24.5 / 42.0 ms |
-| Install size | 18.9 MB binary | 514 MB `node_modules`, plus Node |
+| Install size | 18.9 MB binary | 478 MB `node_modules`, plus Node |
 
 See [docs/benchmarks.md](docs/benchmarks.md) for the method, every number and the caveats.
 
