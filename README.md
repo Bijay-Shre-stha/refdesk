@@ -198,8 +198,10 @@ The full specification is [docs/refdesk.md](docs/refdesk.md). The build phases a
 
 ## Roadmap
 
-After v0.1.0:
-- **Shareable offline packs:** `refdesk pack export` and `refdesk pack import` to move a verified index between machines.
+Shipped in v0.2.0: **shareable offline packs** (`refdesk pack export` / `pack import`).
+
+Next:
+- **Self-update:** `refdesk update` replaces the binary with the latest release after checking it against `SHA256SUMS.txt`.
 - **Rust docs desk:** register docs.rs pages for the exact crate versions in a `Cargo.lock`.
 
 Later, from spec §24: local Markdown and Git ingestion, hybrid search with local embeddings, a TUI.
