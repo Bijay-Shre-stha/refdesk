@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="696" viewBox="0 0 960 696" role="img" aria-labelledby="t d">
 <title id="t">RefDesk vs docs-mcp-server benchmark</title>
-<desc id="d">Same 113-page site (the Rust book), same laptop. Lower is better on every metric. Cold start: RefDesk 49 ms, docs-mcp-server 4,915 ms; Search latency, p50: RefDesk 2.0 ms, docs-mcp-server 24.5 ms; Idle memory: RefDesk 8 MiB, docs-mcp-server 348 MiB; Search latency, p95: RefDesk 12.8 ms, docs-mcp-server 42.0 ms; Peak memory: RefDesk 15 MiB, docs-mcp-server 360 MiB; Install size: RefDesk 18.9 MB, docs-mcp-server 514.0 MB; Index time: RefDesk 33 s, docs-mcp-server 114 s; Index size on disk: RefDesk 9.8 MB, docs-mcp-server 8.5 MB. MCP tools: RefDesk 5, all read-only; docs-mcp-server 12, including scrape, delete and fetch-any-URL.</desc>
+<desc id="d">Same 113-page site (the Rust book), same laptop. Lower is better on every metric. Cold start: RefDesk 49 ms, docs-mcp-server 4,915 ms; Search latency, p50: RefDesk 2.0 ms, docs-mcp-server 24.5 ms; Idle memory: RefDesk 8 MiB, docs-mcp-server 349 MiB; Search latency, p95: RefDesk 12.8 ms, docs-mcp-server 42.0 ms; Peak memory: RefDesk 15 MiB, docs-mcp-server 360 MiB; Install size: RefDesk 18.9 MB, docs-mcp-server 478 MB; Index time: RefDesk 33 s, docs-mcp-server 114 s; Index size on disk: RefDesk 10.2 MB, docs-mcp-server 8.9 MB. MCP tools: RefDesk: 5, all read-only. docs-mcp-server: 12, including scrape_docs, remove_docs and fetch_url (any URL).</desc>
 <style>
   svg { --surface:#ffffff; --text-1:#191919; --text-2:#666666; --rule:#e5e5e5; --s1:#257de0; --s2:#f47230; }
   @media (prefers-color-scheme: dark) {
@@ -47,11 +47,11 @@
 <text class="ratio" x="460" y="270">43× smaller</text>
 <text class="ps" x="32" y="288">resident memory, 5 s after start</text>
 <text class="lbl" x="32" y="314.5">RefDesk</text>
-<path class="s1" d="M160,302 H162.61176470588234 Q165.2235294117647,302 165.2235294117647,304.61176470588236 V315.38823529411764 Q165.2235294117647,318 162.61176470588234,318 H160 Z"/>
-<text class="val" x="173.2235294117647" y="314.5">8 MiB</text>
+<path class="s1" d="M160,302 H162.6080229226361 Q165.21604584527222,302 165.21604584527222,304.6080229226361 V315.3919770773639 Q165.21604584527222,318 162.6080229226361,318 H160 Z"/>
+<text class="val" x="173.21604584527222" y="314.5">8 MiB</text>
 <text class="lbl" x="32" y="338.5">docs-mcp-server</text>
 <path class="s2" d="M160,326 H378.0 Q382.0,326 382.0,330 V338 Q382.0,342 378.0,342 H160 Z"/>
-<text class="val" x="390.0" y="338.5">348 MiB</text>
+<text class="val" x="390.0" y="338.5">349 MiB</text>
 <line class="rule" x1="500" y1="246" x2="928" y2="246"/>
 <text class="pt" x="500" y="270">Search latency, p95</text>
 <text class="ratio" x="928" y="270">3.3× faster</text>
@@ -74,14 +74,14 @@
 <text class="val" x="390.0" y="456.5">360 MiB</text>
 <line class="rule" x1="500" y1="364" x2="928" y2="364"/>
 <text class="pt" x="500" y="388">Install size</text>
-<text class="ratio" x="928" y="388">27× smaller</text>
+<text class="ratio" x="928" y="388">25× smaller</text>
 <text class="ps" x="500" y="406">binary vs node_modules (Node not counted)</text>
 <text class="lbl" x="500" y="432.5">RefDesk</text>
-<path class="s1" d="M628,420 H632.1630350194553 Q636.1630350194553,420 636.1630350194553,424 V432 Q636.1630350194553,436 632.1630350194553,436 H628 Z"/>
-<text class="val" x="644.1630350194553" y="432.5">18.9 MB</text>
+<path class="s1" d="M628,420 H632.7704849498327 Q636.7704849498327,420 636.7704849498327,424 V432 Q636.7704849498327,436 632.7704849498327,436 H628 Z"/>
+<text class="val" x="644.7704849498327" y="432.5">18.9 MB</text>
 <text class="lbl" x="500" y="456.5">docs-mcp-server</text>
 <path class="s2" d="M628,444 H846.0 Q850.0,444 850.0,448 V456 Q850.0,460 846.0,460 H628 Z"/>
-<text class="val" x="858.0" y="456.5">514.0 MB</text>
+<text class="val" x="858.0" y="456.5">478 MB</text>
 <line class="rule" x1="32" y1="482" x2="460" y2="482"/>
 <text class="pt" x="32" y="506">Index time</text>
 <text class="ratio" x="460" y="506">3.4× faster</text>
@@ -98,10 +98,10 @@
 <text class="ps" x="500" y="524">SQLite full text + Tantivy index</text>
 <text class="lbl" x="500" y="550.5">RefDesk</text>
 <path class="s1" d="M628,538 H846.0 Q850.0,538 850.0,542 V550 Q850.0,554 846.0,554 H628 Z"/>
-<text class="val" x="858.0" y="550.5">9.8 MB</text>
+<text class="val" x="858.0" y="550.5">10.2 MB</text>
 <text class="lbl" x="500" y="574.5">docs-mcp-server</text>
-<path class="s2" d="M628,562 H816.5510204081633 Q820.5510204081633,562 820.5510204081633,566 V574 Q820.5510204081633,578 816.5510204081633,578 H628 Z"/>
-<text class="val" x="828.5510204081633" y="574.5">8.5 MB</text>
+<path class="s2" d="M628,562 H817.7058823529412 Q821.7058823529412,562 821.7058823529412,566 V574 Q821.7058823529412,578 817.7058823529412,578 H628 Z"/>
+<text class="val" x="829.7058823529412" y="574.5">8.9 MB</text>
 <line class="rule" x1="32" y1="600" x2="928" y2="600"/>
 <text class="pt" x="32" y="628">MCP tools exposed to the agent</text>
 <text class="lbl" x="32" y="650"><tspan font-weight="600">RefDesk: 5, all read-only.</tspan> docs-mcp-server: 12, including scrape_docs, remove_docs and fetch_url (any URL).</text>

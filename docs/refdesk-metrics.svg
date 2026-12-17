@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="960" height="400" viewBox="0 0 960 400" role="img" aria-labelledby="t d">
 <title id="t">RefDesk performance</title>
-<desc id="d">Serving the 113-page Rust book over MCP stdio on an i5-1035G1 laptop, Windows 11. Cold start: 49 ms (to tools/list, median of 10); Search latency p50: 2.0 ms (search_docs, 200 calls); Search latency p95: 12.8 ms (search_docs, 200 calls); Idle memory: 8 MiB (RSS, index loaded); Peak memory: 15 MiB (RSS during queries); Binary size: 18.9 MB (single file, no runtime); Index on disk: 9.8 MB (113 pages, 2,029 chunks); Index time: 33 s (network-bound, defaults).</desc>
+<desc id="d">Serving the 113-page Rust book over MCP stdio on an i5-1035G1 laptop, Windows 11. Cold start: 49 ms (to tools/list, median of 10); Search latency p50: 2.0 ms (search_docs, 200 calls); Search latency p95: 12.8 ms (search_docs, 200 calls); Idle memory: 8 MiB (RSS, index loaded); Peak memory: 15 MiB (RSS during queries); Binary size: 18.9 MB (single file, no runtime); Index on disk: 10.2 MB (113 pages, 2,029 chunks); Index time: 33 s (network-bound, defaults).</desc>
 <style>
   svg { --surface:#ffffff; --tile:#fafafa; --text-1:#191919; --text-2:#666666; --rule:#e5e5e5; --s1:#257de0; }
   @media (prefers-color-scheme: dark) {
@@ -49,7 +49,7 @@
 <g transform="translate(488,232)">
 <rect class="tile" width="216" height="124" rx="8"/><rect class="acc" x="16" y="16" width="24" height="4" rx="2"/>
 <text class="lab" x="16" y="42">Index on disk</text>
-<text x="16" y="86"><tspan class="val">9.8</tspan><tspan class="unit" dx="6">MB</tspan></text>
+<text x="16" y="86"><tspan class="val">10.2</tspan><tspan class="unit" dx="6">MB</tspan></text>
 <text class="cap" x="16" y="108">113 pages, 2,029 chunks</text></g>
 <g transform="translate(720,232)">
 <rect class="tile" width="216" height="124" rx="8"/><rect class="acc" x="16" y="16" width="24" height="4" rx="2"/>

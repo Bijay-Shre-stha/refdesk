@@ -96,14 +96,16 @@ Versions: RefDesk 0.1.0 (release build), docs-mcp-server 3.6.1 on Node 24.21.0.
 | Cold start to `tools/list` (median of 10) | 49 ms | 4,915 ms |
 | Idle RSS | 8 MiB | 349 MiB |
 | Peak RSS during queries | 15 MiB | 360 MiB |
-| Index size on disk | 9.8 MB | 8.5 MB |
+| Index size on disk | 10.2 MB | 8.9 MB |
 | `search_docs` p50 / p95 (200 calls) | 2.0 ms / 12.8 ms | 24.5 ms / 42.0 ms |
 | Index time (network-bound, default crawl settings) | 33 s | 114 s |
-| Binary or install size | 18.9 MB binary | 514 MB `node_modules`, plus Node |
+| Binary or install size | 18.9 MB binary | 478 MB `node_modules`, plus Node |
 | MCP tools exposed | 5, all read-only | 12, including `scrape_docs`, `remove_docs` and `fetch_url` |
 
 Notes:
 - RefDesk's first of the 10 cold starts took 2.2 s, most likely an antivirus scan of a new executable; the median leaves it out.
 - Index time depends mostly on the network and each tool's request pacing, so treat it as indicative.
 - Both tools returned results for all 20 queries (`queries_with_results: 20/20`). A second run with the same setup landed in the same range (RefDesk p50 1.0 ms, docs-mcp-server 24.9 ms); the table keeps the first run.
+- Sizes are decimal megabytes (1 MB = 10^6 bytes) of the files themselves, not disk blocks: the RefDesk data directory is 10,238,048 bytes (from the re-run below; the first run's directory measured the same 9.8 MiB), the docs-mcp-server store 8,884,260 bytes and its `node_modules` 478,396,361 bytes.
+- Re-run on the same laptop later that day, with a fresh RefDesk index (113 pages, 2,029 chunks, 30 s to index): RefDesk cold start 19–25 ms, idle 8 MiB, peak 15 MiB, p50 0.9–1.2 ms, p95 1.5–2.9 ms; docs-mcp-server cold start 4,052 ms, idle 343 MiB, peak 364 MiB, p50 13.2 ms, p95 19.4 ms. Both servers were faster than in the recorded run, and every RefDesk lead held; the table keeps the first run.
 - docs-mcp-server's index is slightly smaller. RefDesk stores both the full document text (SQLite) and a search index (Tantivy).
