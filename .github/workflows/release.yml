@@ -39,6 +39,7 @@ jobs:
         run: cargo build --release --locked -p refdesk --target ${{ matrix.target }}
 
       - name: Package
+        id: package
         shell: bash
         run: |
           name="refdesk-${GITHUB_REF_NAME}-${{ matrix.target }}"
@@ -47,17 +48,17 @@ jobs:
           if [ "${{ runner.os }}" = "Windows" ]; then
             cp "target/${{ matrix.target }}/release/refdesk.exe" "$name"/
             7z a -tzip "$name.zip" "$name" > /dev/null
-            echo "ASSET=$name.zip" >> "$GITHUB_ENV"
+            echo "asset=$name.zip" >> "$GITHUB_OUTPUT"
           else
             cp "target/${{ matrix.target }}/release/refdesk" "$name"/
             tar -czf "$name.tar.gz" "$name"
-            echo "ASSET=$name.tar.gz" >> "$GITHUB_ENV"
+            echo "asset=$name.tar.gz" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
-          path: ${{ env.ASSET }}
+          path: ${{ steps.package.outputs.asset }}
           if-no-files-found: error
 
   release:

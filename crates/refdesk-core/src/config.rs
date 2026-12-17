@@ -29,6 +29,8 @@ pub struct Config {
 pub struct General {
     pub data_dir: Option<String>,
     pub log_level: String,
+    /// Print a notice, at most once a day, when a newer release exists (never in `serve`).
+    pub update_check: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -84,6 +86,7 @@ impl Default for General {
         Self {
             data_dir: None,
             log_level: "info".into(),
+            update_check: true,
         }
     }
 }

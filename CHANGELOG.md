@@ -4,6 +4,18 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-17
+
+### Added
+
+- `refdesk update` replaces the binary with the latest GitHub release for this platform, after checking the archive against the release's `SHA256SUMS.txt`. A mismatch or missing entry is refused before anything is replaced. It takes the writer lock, so it never runs during `index`, `refresh`, `remove` or `pack import`. `refdesk update --check` only prints the current and latest version.
+- CLI commands (never `serve`) print a one-line notice on stderr, at most once a day, when a newer release exists. Turn it off with `update_check = false` under `[general]` in `config.toml`.
+
+### Notes
+
+- A binary installed with `cargo install` isn't replaced: `refdesk update` tells you to run `cargo install refdesk` instead. Platforms without a release binary (for example Linux on ARM) get the same advice.
+- No schema change in this release: no re-index or `refdesk doctor` needed after updating.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

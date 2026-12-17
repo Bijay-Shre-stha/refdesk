@@ -5,6 +5,7 @@
 [general]
 data_dir = "~/.refdesk"       # SQLite metadata, Tantivy index and the writer lock live here
 log_level = "info"            # trace | debug | info | warn | error (logs go to stderr)
+update_check = true           # once a day, print a stderr notice when a newer release exists (never in `serve`)
 
 [crawler]
 max_pages = 5000              # stop a crawl after this many pages

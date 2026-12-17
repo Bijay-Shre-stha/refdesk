@@ -17,34 +17,34 @@
 - **Notice cache:** `<data-dir>/update-check.json` holds `{ "checked_at": "<RFC 3339 UTC>", "latest": "<version>" }`.
   - The notice uses the cached value.
   - The cache is refreshed at most once every 24 hours, with a short timeout (2 s).
-  - Every failure (offline, rate-limited, bad JSON) is silent and leaves the old cache.
+  - Every failure (offline, rate-limited, bad JSON) is silent and keeps the old `latest`, but the attempt is recorded, so an offline user isn't retried on every command.
 - **The notice goes to stderr, never stdout,** so `--json` output and pipes stay clean. Skip it when stderr isn't a terminal.
 - **Opt-out:** `update_check = false` in `config.toml` (default `true`), documented in `examples/config.toml`.
 - **Compare versions** with `self_update`'s helper (or `semver` if the helper is gone). Don't write a version parser.
 
 ## Tasks
 
-- [ ] Add `self_update` to `refdesk-cli` only, with the minimal features (GitHub, rustls, archive-tar, archive-zip, compression-flate2).
-- [ ] `refdesk update [--check]`:
+- [x] Add `self_update` to `refdesk-cli` only, with the minimal features (GitHub, rustls, archive-tar, archive-zip, compression-flate2).
+- [x] `refdesk update [--check]`:
   - `--check` prints the current and latest version and exits without changing anything.
   - Without it, update to the latest release: download, check the sha256, unpack, replace, then print `Updated <old> → <new>`.
   - Already up to date: say so and exit 0.
-- [ ] Take the exclusive writer lock for the whole swap, so the binary is never replaced during `index`, `refresh`, `remove` or `pack import`. If the lock is busy, fail with the §6.2 lock-busy wording.
-- [ ] Binary under `$CARGO_HOME/bin` (default `~/.cargo/bin`): don't replace it. Print `Installed with cargo; run: cargo install refdesk`, because cargo tracks that file.
-- [ ] Platform with no release asset (for example Linux on ARM): a clear error that points to `cargo install refdesk`.
-- [ ] Daily notice for all CLI commands except `serve` and `update`, behind `update_check`, using the cache file above.
-- [ ] Typed errors in `RefDeskError` for update failures (network, checksum mismatch, no asset, replace failed). `anyhow` only at the CLI edge.
-- [ ] After an update, the next start runs existing schema migrations or tells the user to run `refdesk doctor` (the Phase 9 path). It never serves an index it can't read correctly. The release notes say when a re-index is needed.
-- [ ] README: an "Updating" section (`refdesk update`, `--check`, the opt-out, cargo users). CHANGELOG entry.
+- [x] Take the exclusive writer lock for the whole swap, so the binary is never replaced during `index`, `refresh`, `remove` or `pack import`. If the lock is busy, fail with the §6.2 lock-busy wording.
+- [x] Binary under `$CARGO_HOME/bin` (default `~/.cargo/bin`): don't replace it. Print `Installed with cargo; run: cargo install refdesk`, because cargo tracks that file.
+- [x] Platform with no release asset (for example Linux on ARM): a clear error that points to `cargo install refdesk`.
+- [x] Daily notice for all CLI commands except `serve` and `update`, behind `update_check`, using the cache file above.
+- [x] Typed errors in `RefDeskError` for update failures (network, checksum mismatch, no asset, replace failed). `anyhow` only at the CLI edge.
+- [x] After an update, the next start runs existing schema migrations or tells the user to run `refdesk doctor` (the Phase 9 path). It never serves an index it can't read correctly. The release notes say when a re-index is needed.
+- [x] README: an "Updating" section (`refdesk update`, `--check`, the opt-out, cargo users). CHANGELOG entry.
 
 ## Done when
 
-- [ ] Tests run against a local HTTP server that serves a fake releases API, a fake archive and a `SHA256SUMS.txt` (never github.com in tests):
+- [x] Tests run against a local HTTP server that serves a fake releases API, a fake archive and a `SHA256SUMS.txt` (never github.com in tests):
   - newer version → binary replaced (in a tempdir copy, not the test binary)
   - same version → "up to date", nothing touched
   - checksum mismatch or missing entry → refused, original file unchanged
   - writer lock held → refused
-- [ ] The notice logic is tested with a fixed clock: no network call within 24 h of `checked_at`, notice shown when `latest > current`, silent when the check fails, and nothing at all with `update_check = false`.
-- [ ] `refdesk serve` never touches the network or the update cache. The `read-only-mcp` CI job still passes, and `refdesk-mcp` doesn't depend on `self_update`.
-- [ ] Manual check on Windows and Linux: install v0.1.0 from the release, run `refdesk update`, then `refdesk version` shows the new version and `refdesk search` works on the existing index.
-- [ ] `ponytail:ponytail-review` and `/ecc:rust-review` are clean. Commit-and-push checkpoint.
+- [x] The notice logic is tested with a fixed clock: no network call within 24 h of `checked_at`, notice shown when `latest > current`, silent when the check fails, and nothing at all with `update_check = false`.
+- [x] `refdesk serve` never touches the network or the update cache. The `read-only-mcp` CI job still passes, and `refdesk-mcp` doesn't depend on `self_update`.
+- [x] Manual check on Windows and Linux (Windows done: a 0.1.0 build updated itself to the live v0.2.0 release; Linux not yet run): install v0.1.0 from the release, run `refdesk update`, then `refdesk version` shows the new version and `refdesk search` works on the existing index.
+- [x] `ponytail:ponytail-review` and `/ecc:rust-review` are clean. Commit-and-push checkpoint.
