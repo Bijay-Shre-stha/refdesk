@@ -121,17 +121,22 @@ fn rustdoc_item_path(doc: &Html) -> Option<String> {
             text.push_str(t);
         }
     }
-    let name = text.split_whitespace().last()?.to_string();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let name = (*words.last()?).to_string();
     let crumbs: String = doc
         .select(&sel(".rustdoc-breadcrumbs"))
         .next()
         .map(|c| c.text().collect::<String>().split_whitespace().collect())
         .unwrap_or_default();
-    Some(if crumbs.is_empty() || name.contains("::") {
-        name
+    // Item pages have breadcrumbs, or are a crate root, or (older rustdoc) a full path in the
+    // h1. Anything else ("Rustdoc settings", help pages) keeps its generic title.
+    if name.contains("::") || (crumbs.is_empty() && words.first() == Some(&"Crate")) {
+        Some(name)
+    } else if !crumbs.is_empty() {
+        Some(format!("{crumbs}::{name}"))
     } else {
-        format!("{crumbs}::{name}")
-    })
+        None
+    }
 }
 
 /// A single `article` wins over `main` because doc themes (Docusaurus) put the sidebar and
@@ -581,6 +586,16 @@ mod tests {
             <pre class="rust struct">pub struct Mutex&lt;T&gt; {{ /* fields omitted */ }}</pre></section></body></html>"#
         );
         assert_eq!(extract(&older).title, "lockbox::sync::Mutex");
+
+        // A rustdoc page that isn't an item (no breadcrumbs, not a crate root) keeps its h1.
+        let settings = format!(
+            r#"<html>{head}<body><main><div class="main-heading"><h1>Rustdoc settings</h1></div><p>x</p></main></body></html>"#
+        );
+        assert_eq!(extract(&settings).title, "Rustdoc settings");
+        let root = format!(
+            r#"<html>{head}<body><main><div class="main-heading"><h1>Crate <span>lockbox</span></h1></div><p>x</p></main></body></html>"#
+        );
+        assert_eq!(extract(&root).title, "lockbox");
 
         // Not rustdoc: the generic title is untouched.
         let plain = "<html><body><main><h1>Struct Mutex</h1><p>x</p></main></body></html>";

@@ -23,6 +23,7 @@ jobs:
     outputs:
       tag: ${{ steps.v.outputs.tag }}
       release: ${{ steps.v.outputs.release }}
+      publish: ${{ steps.v.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - id: v
@@ -37,13 +38,25 @@ jobs:
               exit 1
             fi
             echo "release=true" >> "$GITHUB_OUTPUT"
-          elif git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null; then
-            echo "${tag} is already released; nothing to do."
-            echo "release=false" >> "$GITHUB_OUTPUT"
           else
-            echo "Releasing ${tag}."
-            echo "release=true" >> "$GITHUB_OUTPUT"
+            # --exit-code: 0 = tag found, 2 = no such tag, anything else = the lookup failed.
+            code=0
+            git ls-remote --exit-code --tags origin "refs/tags/${tag}" > /dev/null || code=$?
+            case "$code" in
+              0) echo "${tag} is already released."; echo "release=false" >> "$GITHUB_OUTPUT" ;;
+              2) echo "Releasing ${tag}."; echo "release=true" >> "$GITHUB_OUTPUT" ;;
+              *) echo "::error::cannot check whether ${tag} exists (git ls-remote exit ${code})"; exit 1 ;;
+            esac
           fi
+          # The CLI crate is published last, so its absence means crates.io still needs work,
+          # even when the tag exists (an earlier publish failed): the crates-io job retries it.
+          status=$(curl -s -o /dev/null -w '%{http_code}' -A "refdesk-release (github actions)" \
+            "https://crates.io/api/v1/crates/refdesk/${version}")
+          case "$status" in
+            200) echo "publish=false" >> "$GITHUB_OUTPUT" ;;
+            404) echo "publish=true" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::crates.io lookup failed (HTTP ${status})"; exit 1 ;;
+          esac
 
   build:
     name: build (${{ matrix.target }})
@@ -127,8 +140,15 @@ jobs:
   # Publishes every crate to crates.io with Trusted Publishing: GitHub's OIDC token is
   # exchanged for a short-lived crates.io token, so no secret is stored. Each crate needs
   # this repository and release.yml added under its Settings → Trusted Publishing.
+  #
+  # Runs after a successful release, or on its own when the tag exists but `refdesk@<version>`
+  # is still missing from crates.io; crates already at this version are excluded, so a
+  # partly failed publish resumes where it stopped.
   crates-io:
-    needs: release
+    needs: [version, release]
+    if: >-
+      always() && needs.version.outputs.publish == 'true'
+      && (needs.release.result == 'success' || needs.release.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -141,4 +161,18 @@ jobs:
       - name: Publish
         env:
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
-        run: cargo publish --workspace --locked
+          TAG: ${{ needs.version.outputs.tag }}
+        shell: bash
+        run: |
+          version="${TAG#v}"
+          exclude=()
+          for name in $(cargo metadata --no-deps --format-version 1 | jq -r '.packages[].name'); do
+            status=$(curl -s -o /dev/null -w '%{http_code}' -A "refdesk-release (github actions)" \
+              "https://crates.io/api/v1/crates/${name}/${version}")
+            case "$status" in
+              200) echo "${name} ${version} is already on crates.io"; exclude+=(--exclude "$name") ;;
+              404) ;;
+              *) echo "::error::crates.io lookup for ${name} failed (HTTP ${status})"; exit 1 ;;
+            esac
+          done
+          cargo publish --workspace --locked "${exclude[@]}"

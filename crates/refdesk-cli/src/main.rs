@@ -378,27 +378,35 @@ fn add_cargo_lock(
         return Ok(());
     }
     let db = open_db(cfg)?;
-    let mut added = Vec::new();
+    let (mut added, mut existing, mut failed) = (Vec::new(), 0, 0);
+    // One bad crate doesn't hide the others: every outcome is printed, then the summary.
     for c in &crates {
-        let url = validate_source_url(&c.docs_url())?;
-        match db.add_source(&c.source_name(), url.as_str()) {
+        let res = validate_source_url(&c.docs_url())
+            .and_then(|url| db.add_source(&c.source_name(), url.as_str()));
+        match res {
             Ok(s) => {
                 println!("Added {}  {}", s.id, s.name);
                 added.push(s.id);
             }
             Err(RefDeskError::SourceAlreadyExists(_)) => {
                 println!("Already registered  {}", c.source_name());
+                existing += 1;
             }
-            Err(e) => return Err(e.into()),
+            Err(e) => {
+                eprintln!("Failed  {}: {e}", c.source_name());
+                failed += 1;
+            }
         }
     }
     println!(
-        "{} added, {} already registered.",
-        added.len(),
-        crates.len() - added.len()
+        "{} added, {existing} already registered, {failed} failed.",
+        added.len()
     );
-    for id in added {
+    for id in &added {
         println!("Next: refdesk index {id}");
+    }
+    if failed > 0 {
+        anyhow::bail!("{failed} crate versions could not be registered");
     }
     Ok(())
 }

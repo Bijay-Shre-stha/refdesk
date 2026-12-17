@@ -160,8 +160,12 @@ impl<F: FnMut(CrawlEvent) -> Result<()>> Crawl<'_, F> {
         let html = String::from_utf8(f.body)
             .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
         if depth < self.cfg.max_depth {
+            // A rustdoc page's `all.html` lists every item: one huge page duplicating the rest.
+            let rustdoc = html.contains(r#"<meta name="generator" content="rustdoc">"#);
             for link in extract_links(&html, &f.url) {
-                self.enqueue(link, depth + 1);
+                if !(rustdoc && link.path().ends_with("/all.html")) {
+                    self.enqueue(link, depth + 1);
+                }
             }
         }
         self.stats.processed += 1;
@@ -185,8 +189,6 @@ impl<F: FnMut(CrawlEvent) -> Result<()>> Crawl<'_, F> {
     /// Queue an in-scope, robots-allowed, unseen URL while under `max_pages`.
     fn enqueue(&mut self, url: Url, depth: u32) {
         if self.seen.len() >= self.cfg.max_pages as usize
-            // rustdoc's `all.html` lists every item: one huge page that duplicates the rest.
-            || url.path().ends_with("/all.html")
             || !self.scope.contains(&url)
             || !self.fetcher.robots().allowed(&url)
         {
@@ -431,6 +433,21 @@ mod tests {
             "https://docs.rs/tokio/1.40.0/tokio/index.html"
         )));
         assert!(uses_sitemaps(&u("https://doc.rust-lang.org/book/")));
+    }
+
+    #[tokio::test]
+    async fn all_html_is_only_skipped_from_rustdoc_pages() {
+        let srv = serve(|path, _| match path {
+            "/robots.txt" => Resp::status(404),
+            // A plain site whose root is an `all.html` and links to another one.
+            "/guide/all.html" => Resp::html(r#"<a href="more/all.html">more</a>"#),
+            "/guide/more/all.html" => Resp::html("<p>more</p>"),
+            _ => Resp::status(404),
+        })
+        .await;
+        let base = url(&format!("{}/guide/all.html", srv.base));
+        let stats = crawl(&cfg(), &base, LOCAL, |_| Ok(())).await.unwrap();
+        assert_eq!(stats.processed, 2, "non-rustdoc all.html pages are crawled");
     }
 
     #[tokio::test]

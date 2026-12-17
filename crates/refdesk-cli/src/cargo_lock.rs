@@ -1,6 +1,6 @@
 //! `refdesk add --cargo-lock`: one docs.rs source per crates.io package version in a Cargo.lock.
 
-use std::collections::{BTreeSet, HashSet};
+use std::collections::BTreeSet;
 
 use refdesk_core::{RefDeskError, Result};
 use serde::Deserialize;
@@ -59,17 +59,41 @@ fn from_crates_io(source: &str) -> bool {
 pub fn crates(lock: &str, only: &[String], direct_only: bool) -> Result<Vec<Crate>> {
     let lock: Lock =
         toml::from_str(lock).map_err(|e| RefDeskError::InvalidInput(format!("Cargo.lock: {e}")))?;
-    // Dependency entries are "name", "name version" or "name version (source)".
-    let direct: HashSet<(&str, Option<&str>)> = lock
+    // Dependency entries are "name", "name version" or "name version (source)"; cargo adds the
+    // version and source only when they're needed to tell packages apart.
+    let direct: Vec<(&str, Option<&str>, Option<&str>)> = lock
         .package
         .iter()
         .filter(|p| p.source.is_none())
         .flat_map(|p| &p.dependencies)
         .map(|d| {
-            let mut it = d.split_whitespace();
-            (it.next().unwrap_or_default(), it.next())
+            let mut it = d.splitn(3, ' ');
+            let (name, version) = (it.next().unwrap_or_default(), it.next());
+            let source = it.next().map(|s| s.trim_matches(['(', ')']));
+            (name, version, source)
         })
         .collect();
+    let is_direct = |p: &Package| {
+        direct.iter().any(|&(n, v, src)| {
+            n == p.name
+                && v.is_none_or(|v| v == p.version)
+                && src.is_none_or(|s| p.source.as_deref() == Some(s))
+        })
+    };
+    let registry: Vec<&Package> = lock
+        .package
+        .iter()
+        .filter(|p| p.source.as_deref().is_some_and(from_crates_io))
+        .collect();
+    // #2: report an --only name against the whole lockfile, before --direct-only narrows it.
+    if let Some(missing) = only
+        .iter()
+        .find(|n| !registry.iter().any(|p| &p.name == *n))
+    {
+        return Err(RefDeskError::InvalidInput(format!(
+            "{missing} is not a crates.io package in this Cargo.lock"
+        )));
+    }
     // Names and versions go into a docs.rs URL path: allow only what crates.io itself allows.
     let safe = |s: &str, extra: &str| {
         !s.is_empty()
@@ -86,24 +110,18 @@ pub fn crates(lock: &str, only: &[String], direct_only: bool) -> Result<Vec<Crat
             p.name, p.version
         )));
     }
-    let found: BTreeSet<Crate> = lock
-        .package
-        .iter()
-        .filter(|p| p.source.as_deref().is_some_and(from_crates_io))
+    let found: BTreeSet<Crate> = registry
+        .into_iter()
         .filter(|p| only.is_empty() || only.contains(&p.name))
-        .filter(|p| {
-            !direct_only
-                || direct.contains(&(p.name.as_str(), None))
-                || direct.contains(&(p.name.as_str(), Some(p.version.as_str())))
-        })
+        .filter(|p| !direct_only || is_direct(p))
         .map(|p| Crate {
             name: p.name.clone(),
             version: p.version.clone(),
         })
         .collect();
-    if let Some(missing) = only.iter().find(|n| !found.iter().any(|c| &c.name == *n)) {
+    if let Some(indirect) = only.iter().find(|n| !found.iter().any(|c| &c.name == *n)) {
         return Err(RefDeskError::InvalidInput(format!(
-            "{missing} is not a crates.io package in this Cargo.lock"
+            "{indirect} is in this Cargo.lock, but not as a direct dependency (drop --direct-only)"
         )));
     }
     Ok(found.into_iter().collect())
@@ -190,6 +208,35 @@ source = "registry+https://my-registry.example/index"
         let only = names(crates(LOCK, &["tokio".into()], false).unwrap());
         assert_eq!(only, ["tokio@0.2.25", "tokio@1.40.0"]);
         assert!(crates(LOCK, &["from-git".into()], false).is_err());
+        // bytes is in the lock, but only tokio depends on it.
+        let e = crates(LOCK, &["bytes".into()], true)
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("not as a direct dependency"), "{e}");
+    }
+
+    #[test]
+    fn direct_dependency_source_is_respected() {
+        // The workspace depends on the git copy of `dup`; the crates.io copy with the same
+        // name and version is only an indirect dependency.
+        let lock = r#"
+[[package]]
+name = "app"
+version = "0.1.0"
+dependencies = ["dup 1.0.0 (git+https://github.com/example/dup#abc)"]
+
+[[package]]
+name = "dup"
+version = "1.0.0"
+source = "git+https://github.com/example/dup#abc"
+
+[[package]]
+name = "dup"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+"#;
+        assert!(crates(lock, &[], true).unwrap().is_empty());
+        assert_eq!(crates(lock, &[], false).unwrap().len(), 1);
     }
 
     #[test]
