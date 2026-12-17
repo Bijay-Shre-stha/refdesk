@@ -1,14 +1,21 @@
-"""Writes docs/benchmark.svg from the run recorded in docs/benchmarks.md."""
-import sys
+"""Writes docs/benchmark.svg for the run recorded in docs/benchmarks.md.
 
-# (title, subtitle, unit, refdesk, docs-mcp-server, decimals)
+PANELS holds the run's unrounded numbers, so the ratios are exact. Before writing,
+every value the chart shows is checked against the Results section of
+docs/benchmarks.md, and the script fails if the two disagree.
+Usage: python scripts/make_svg.py docs/benchmark.svg
+"""
+import sys
+from pathlib import Path
+
+# (title, subtitle, unit, refdesk, docs-mcp-server, decimals: one int, or (refdesk, docs-mcp-server))
 PANELS = [
     ("Cold start", "launch to first tools/list, median of 10", "ms", 48.8, 4915.1, 0),
     ("Search latency, p50", "search_docs over stdio, 200 calls", "ms", 1.96, 24.52, 1),
     ("Idle memory", "resident memory, 5 s after start", "MiB", 8.2, 349, 0),
     ("Search latency, p95", "search_docs over stdio, 200 calls", "ms", 12.77, 42.03, 1),
     ("Peak memory", "resident memory during the queries", "MiB", 15.2, 359.7, 0),
-    ("Install size", "binary vs node_modules (Node not counted)", "MB", 18.9, 478.4, 1),
+    ("Install size", "binary vs node_modules (Node not counted)", "MB", 18.9, 478.4, (1, 0)),
     ("Index time", "crawl + index from empty; network-bound", "s", 33.1, 113.7, 0),
     ("Index size on disk", "SQLite full text + Tantivy index", "MB", 10.2, 8.9, 1),
 ]
@@ -24,8 +31,22 @@ BAR_H, BAR_GAP = 16, 2                       # thin bars, 2px surface gap
 ROWS = (len(PANELS) + COLS - 1) // COLS
 H = TOP + ROWS * PH + 96
 
+TOOLS = "RefDesk: 5, all read-only. docs-mcp-server: 12, including scrape_docs, remove_docs and fetch_url (any URL)."
+
 def fmt(v, d):
     return f"{v:,.{d}f}"
+
+def shown(p):
+    """The two value labels a panel draws, e.g. ("49 ms", "4,915 ms")."""
+    _, _, unit, a, b, d = p
+    da, db = d if isinstance(d, tuple) else (d, d)
+    return f"{fmt(a, da)} {unit}", f"{fmt(b, db)} {unit}"
+
+doc = Path(__file__).resolve().parent.parent / "docs" / "benchmarks.md"
+results = doc.read_text(encoding="utf-8").split("## Results", 1)[1]
+missing = [v for p in PANELS for v in shown(p) if v not in results]
+if missing:
+    sys.exit(f"{doc.name} Results doesn't show: {', '.join(missing)}. Update one of them so they agree.")
 
 def bar(x, y, w):
     """Bar anchored at the left baseline, 4px rounded data end on the right."""
@@ -44,8 +65,8 @@ def ratio_text(unit, a, b):
 out = [f'''<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" role="img" aria-labelledby="t d">
 <title id="t">RefDesk vs docs-mcp-server benchmark</title>
 <desc id="d">Same 113-page site (the Rust book), same laptop. Lower is better on every metric. ''' +
-       "; ".join(f"{t}: RefDesk {fmt(a, d)} {u}, docs-mcp-server {fmt(b, d)} {u}" for t, _, u, a, b, d in PANELS) +
-       f'''. MCP tools: RefDesk 5, all read-only; docs-mcp-server 12, including scrape, delete and fetch-any-URL.</desc>
+       "; ".join("{}: RefDesk {}, docs-mcp-server {}".format(p[0], *shown(p)) for p in PANELS) +
+       f'''. MCP tools: {TOOLS}</desc>
 <style>
   svg {{ --surface:#ffffff; --text-1:#191919; --text-2:#666666; --rule:#e5e5e5; --s1:#257de0; --s2:#f47230; }}
   @media (prefers-color-scheme: dark) {{
@@ -77,18 +98,19 @@ for i, (title, subtitle, unit, a, b, d) in enumerate(PANELS):
     out.append(f'<text class="pt" x="{x0}" y="{y0 + 24}">{title}</text>')
     out.append(f'<text class="ratio" x="{x0 + PW}" y="{y0 + 24}">{ratio_text(unit, a, b)}</text>')
     out.append(f'<text class="ps" x="{x0}" y="{y0 + 42}">{subtitle}</text>')
+    labels = shown(PANELS[i])
     for j, (name, v, cls) in enumerate([("RefDesk", a, "s1"), ("docs-mcp-server", b, "s2")]):
         y = y0 + 56 + j * (BAR_H + BAR_GAP + 6)
         bx = x0 + LABEL_W
         w = v * scale
         out.append(f'<text class="lbl" x="{x0}" y="{y + 12.5}">{name}</text>')
         out.append(bar(bx, y, w).format(cls=cls))
-        out.append(f'<text class="val" x="{bx + max(w, 3) + 8}" y="{y + 12.5}">{fmt(v, d)} {unit}</text>')
+        out.append(f'<text class="val" x="{bx + max(w, 3) + 8}" y="{y + 12.5}">{labels[j]}</text>')
 
 fy = TOP + ROWS * PH
 out.append(f'<line class="rule" x1="{PAD}" y1="{fy}" x2="{W - PAD}" y2="{fy}"/>')
 out.append(f'<text class="pt" x="{PAD}" y="{fy + 28}">MCP tools exposed to the agent</text>')
-out.append(f'<text class="lbl" x="{PAD}" y="{fy + 50}"><tspan font-weight="600">RefDesk: 5, all read-only.</tspan> docs-mcp-server: 12, including scrape_docs, remove_docs and fetch_url (any URL).</text>')
+out.append(f'<text class="lbl" x="{PAD}" y="{fy + 50}"><tspan font-weight="600">{TOOLS.split(". ", 1)[0]}.</tspan> {TOOLS.split(". ", 1)[1]}</text>')
 out.append(f'<text class="note" x="{PAD}" y="{fy + 76}">Intel i5-1035G1, 16 GB, SSD, Windows 11 · 2026-12-17 · one run; index time depends on the network. Method, raw numbers and caveats: docs/benchmarks.md</text>')
 out.append("</svg>\n")
 
