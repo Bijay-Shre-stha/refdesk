@@ -122,11 +122,46 @@ A refresh that can't reach some pages keeps them; it doesn't delete documents ju
 
 ## MCP integration
 
-```bash
-claude mcp add refdesk -- refdesk serve
+Any MCP client that launches stdio servers works: the command is `refdesk`, and the arguments are `["serve"]`.
+
+| Client | Setup |
+|---|---|
+| Claude Code | `claude mcp add refdesk --scope user -- refdesk serve` |
+| Claude Desktop | `claude_desktop_config.json`: the `mcpServers` block below |
+| Cursor | `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project): the `mcpServers` block below |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json`: the `mcpServers` block below |
+| VS Code (Copilot) | `.vscode/mcp.json`: the `servers` block below |
+| Codex CLI | `~/.codex/config.toml`: the TOML block below |
+
+Claude Desktop, Cursor and Windsurf:
+
+```json
+{
+  "mcpServers": {
+    "refdesk": { "command": "refdesk", "args": ["serve"] }
+  }
+}
 ```
 
-Any MCP client that launches stdio servers works: the command is `refdesk`, and the arguments are `["serve"]`. The tools are `search_docs`, `get_chunk`, `get_document`, `list_sources` and `get_source_status`. See [docs/mcp-tools.md](docs/mcp-tools.md) for arguments, limits and errors.
+VS Code:
+
+```json
+{
+  "servers": {
+    "refdesk": { "type": "stdio", "command": "refdesk", "args": ["serve"] }
+  }
+}
+```
+
+Codex CLI:
+
+```toml
+[mcp_servers.refdesk]
+command = "refdesk"
+args = ["serve"]
+```
+
+If the client can't find `refdesk` on its `PATH`, use the full path, for example `"C:\\Users\\you\\.cargo\\bin\\refdesk.exe"` in JSON. Restart the client after editing its config. The tools are `search_docs`, `get_chunk`, `get_document`, `list_sources` and `get_source_status`. See [docs/mcp-tools.md](docs/mcp-tools.md) for arguments, limits and errors.
 
 The server never indexes. Index with the CLI; the running server picks up new content without a restart.
 
