@@ -2009,6 +2009,7 @@ dependencies = [
  "refdesk-mcp",
  "refdesk-search",
  "refdesk-storage",
+ "self-replace",
  "self_update",
  "serde",
  "serde_json",

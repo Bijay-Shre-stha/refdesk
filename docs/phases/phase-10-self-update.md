@@ -17,7 +17,7 @@
 - **Notice cache:** `<data-dir>/update-check.json` holds `{ "checked_at": "<RFC 3339 UTC>", "latest": "<version>" }`.
   - The notice uses the cached value.
   - The cache is refreshed at most once every 24 hours, with a short timeout (2 s).
-  - Every failure (offline, rate-limited, bad JSON) is silent and leaves the old cache.
+  - Every failure (offline, rate-limited, bad JSON) is silent and keeps the old `latest`, but the attempt is recorded, so an offline user isn't retried on every command.
 - **The notice goes to stderr, never stdout,** so `--json` output and pipes stay clean. Skip it when stderr isn't a terminal.
 - **Opt-out:** `update_check = false` in `config.toml` (default `true`), documented in `examples/config.toml`.
 - **Compare versions** with `self_update`'s helper (or `semver` if the helper is gone). Don't write a version parser.

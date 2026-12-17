@@ -49,26 +49,56 @@ pub fn latest(api: &str, timeout: Duration) -> Result<String> {
         .ok_or_else(|| RefDeskError::UpdateFailed("no release found".into()))
 }
 
-/// Replace `install` with the latest release, holding the writer lock of every existing data
-/// dir so no index write runs while the binary changes. `Some(new_version)`, or `None` if current.
+/// The writer lock of every existing data dir: while held, no index write is running.
+fn lock_all(data_dirs: &[PathBuf]) -> Result<Vec<WriterLock>> {
+    data_dirs
+        .iter()
+        .filter(|d| d.exists())
+        .map(|d| WriterLock::acquire(d))
+        .collect()
+}
+
+/// Replace `install` with the latest release. The download is verified into a staged file
+/// beside `install` without any lock; the writer locks are held only for the swap itself.
+/// Returns `Some(new_version)`, or `None` when already up to date.
 pub fn update(
     data_dirs: &[PathBuf],
     api: &str,
     install: &Path,
     current: &str,
 ) -> Result<Option<String>> {
-    let _locks = data_dirs
-        .iter()
-        .filter(|d| d.exists())
-        .map(|d| WriterLock::acquire(d))
-        .collect::<Result<Vec<_>>>()?;
+    drop(lock_all(data_dirs)?); // fail fast, before downloading, if an index write is running
+    let staged = install.with_file_name(format!(
+        ".refdesk-update-{}{}",
+        std::process::id(),
+        std::env::consts::EXE_SUFFIX
+    ));
     let status = updater(api, current)
-        .bin_install_path(install)
+        .bin_install_path(&staged)
         .build()
         .map_err(map_err)?
         .update()
-        .map_err(map_err)?;
+        .map_err(map_err);
+    let swapped = match &status {
+        Ok(s) if s.is_updated() => lock_all(data_dirs).and_then(|_locks| swap(&staged, install)),
+        _ => Ok(()),
+    };
+    let _ = std::fs::remove_file(&staged); // gone after a swap; cleanup after any failure
+    swapped?;
+    let status = status?;
     Ok(status.is_updated().then(|| status.version().to_string()))
+}
+
+/// Move `staged` over `install`; the running exe needs `self_replace` (Windows can't overwrite it).
+fn swap(staged: &Path, install: &Path) -> Result<()> {
+    let canon = |p: &Path| std::fs::canonicalize(p).ok();
+    let running = std::env::current_exe().ok();
+    let res = if running.is_some_and(|r| canon(&r) == canon(install)) {
+        self_replace::self_replace(staged).and_then(|()| std::fs::remove_file(staged))
+    } else {
+        std::fs::rename(staged, install)
+    };
+    res.map_err(|e| RefDeskError::UpdateReplaceFailed(format!("{}: {e}", install.display())))
 }
 
 fn map_err(e: self_update::Error) -> RefDeskError {
@@ -80,12 +110,8 @@ fn map_err(e: self_update::Error) -> RefDeskError {
         E::ChecksumMismatch { .. } | E::ChecksumSourceInvalid { .. } => {
             RefDeskError::UpdateChecksum(e.to_string())
         }
-        // self_update tags install-step IO errors "installing to <path>: ..."; other IO errors
-        // (download, unpack) happen before the binary is touched.
+        // Only the staged copy is written here; `swap` reports failures on the real binary.
         E::InstallPathNotWritable { .. } => RefDeskError::UpdateReplaceFailed(e.to_string()),
-        E::Io(ref io) if io.to_string().starts_with("installing to ") => {
-            RefDeskError::UpdateReplaceFailed(e.to_string())
-        }
         e => RefDeskError::UpdateFailed(e.to_string()),
     }
 }
@@ -108,8 +134,9 @@ struct Cache {
     latest: String,
 }
 
-/// The "newer version" line, if any. `fetch` runs at most once per 24 h of `checked_at`; any
-/// failure (offline, rate limit, bad cache) is silent and leaves the cache as it was.
+/// The "newer version" line, if any. `fetch` runs at most once per 24 h of `checked_at`, failed
+/// attempts included; a failure (offline, rate limit, bad cache) is silent and keeps the old
+/// `latest`.
 pub fn notice(
     enabled: bool,
     cache: &Path,
@@ -129,19 +156,24 @@ pub fn notice(
         .is_some_and(|t| t <= now && now - t < time::Duration::hours(24));
     let latest = if fresh {
         old?.latest
-    } else if let Some(latest) = fetch() {
+    } else {
+        // A failed check keeps the old version (or ours) but is recorded, so an offline user
+        // isn't retried on every command.
+        let latest = fetch()
+            .or_else(|| old.map(|c| c.latest))
+            .unwrap_or_else(|| current.to_string());
         let c = Cache {
             checked_at: now.format(&Rfc3339).ok()?,
             latest,
         };
         // Write then rename, so a concurrent command never reads a half-written cache.
         let tmp = cache.with_extension(format!("json.{}", std::process::id()));
-        if std::fs::write(&tmp, serde_json::to_vec(&c).ok()?).is_ok() {
-            let _ = std::fs::rename(&tmp, cache);
+        let written = std::fs::write(&tmp, serde_json::to_vec(&c).ok()?)
+            .and_then(|()| std::fs::rename(&tmp, cache));
+        if written.is_err() {
+            let _ = std::fs::remove_file(&tmp);
         }
         c.latest
-    } else {
-        old?.latest
     };
     self_update::version::bump_is_greater(current, &latest)
         .unwrap_or(false)
@@ -189,6 +221,15 @@ mod tests {
         rt: &tokio::runtime::Runtime,
         sums: impl Fn(&str, &[u8]) -> String + Send + Sync + 'static,
     ) -> String {
+        fake_release_with(rt, sums, || {})
+    }
+
+    /// As [`fake_release`], running `on_download` while serving the archive.
+    fn fake_release_with(
+        rt: &tokio::runtime::Runtime,
+        sums: impl Fn(&str, &[u8]) -> String + Send + Sync + 'static,
+        on_download: impl Fn() + Send + Sync + 'static,
+    ) -> String {
         let asset = format!("refdesk-v{NEW}-{}.tar.gz", self_update::get_target());
         let tgz = archive(b"new binary");
         rt.block_on(serve(move |path, base| {
@@ -209,6 +250,7 @@ mod tests {
                 }
                 "/dl/SHA256SUMS.txt" => Resp::new(200, "text/plain", sums(&asset, &tgz)),
                 p if p == format!("/dl/{asset}") => {
+                    on_download();
                     Resp::new(200, "application/octet-stream", tgz.clone())
                 }
                 _ => Resp::status(404),
@@ -240,6 +282,33 @@ mod tests {
         assert_eq!(r.as_deref(), Some(NEW));
         assert_eq!(std::fs::read(&exe).unwrap(), b"new binary");
         assert_eq!(latest(&api, Duration::from_secs(5)).unwrap(), NEW);
+    }
+
+    #[test]
+    fn writer_lock_is_free_during_the_download() {
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let (dir, exe) = setup();
+        let data = dir.path().to_path_buf();
+        let free = std::sync::Arc::new(std::sync::Mutex::new(None));
+        let seen = free.clone();
+        let api = fake_release_with(&rt, good_sums, move || {
+            *seen.lock().unwrap() = Some(WriterLock::acquire(&data).is_ok());
+        });
+        update(&[dir.path().into()], &api, &exe, "0.1.0").unwrap();
+        assert_eq!(
+            *free.lock().unwrap(),
+            Some(true),
+            "lock held during download"
+        );
+        assert_eq!(std::fs::read(&exe).unwrap(), b"new binary");
+        let left: Vec<_> = std::fs::read_dir(dir.path()).unwrap().flatten().collect();
+        assert!(
+            left.iter().all(|e| !e
+                .file_name()
+                .to_string_lossy()
+                .starts_with(".refdesk-update")),
+            "staged file left behind"
+        );
     }
 
     #[test]
@@ -290,9 +359,15 @@ mod tests {
         };
         let shows = |n: Option<String>, v: &str| n.is_some_and(|s| s.contains(v));
 
-        // Failed check with no cache: silent, nothing written.
-        assert_eq!(notice(true, &cache, t0, "0.2.0", || fetch(None)), None);
-        assert!(!cache.exists());
+        // Failed check with no cache: silent, but the attempt is recorded.
+        let earlier = t0 - time::Duration::hours(30);
+        assert_eq!(notice(true, &cache, earlier, "0.2.0", || fetch(None)), None);
+        assert_eq!(notice(true, &cache, earlier, "0.2.0", || fetch(None)), None);
+        assert_eq!(
+            calls.get(),
+            1,
+            "a failed check must not be retried within 24 h"
+        );
         // Successful check: notice shown, cache written.
         assert!(shows(
             notice(true, &cache, t0, "0.2.0", || fetch(Some("0.3.0"))),
@@ -316,12 +391,30 @@ mod tests {
             "0.3.0"
         ));
         assert_eq!(calls.get(), 3);
+        // ...and that failed attempt is recorded too.
+        notice(true, &cache, next_day, "0.2.0", || fetch(None));
+        assert_eq!(calls.get(), 3);
         // Opted out: no notice and no network call.
         assert_eq!(
             notice(false, &cache, next_day, "0.2.0", || fetch(None)),
             None
         );
         assert_eq!(calls.get(), 3);
+    }
+
+    #[test]
+    fn failed_cache_write_leaves_no_temp_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = dir.path().join("update-check.json");
+        std::fs::create_dir(&cache).unwrap(); // a directory: the rename onto it fails
+        let now = OffsetDateTime::now_utc();
+        notice(true, &cache, now, "0.2.0", || Some("0.3.0".into()));
+        let names: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        assert_eq!(names, ["update-check.json"], "temp file left behind");
     }
 
     #[test]
