@@ -69,13 +69,13 @@ class Server:
         try:
             proc = psutil.Process(self.p.pid)
             procs = [proc] + proc.children(recursive=True)
-        except psutil.NoSuchProcess:
+        except psutil.Error:  # gone or access denied: nothing to count
             return 0
         total = 0
         for x in procs:  # a child may exit mid-sum: skip it, keep the rest
             try:
                 total += x.memory_info().rss
-            except psutil.NoSuchProcess:
+            except psutil.Error:  # exited or access denied: skip it, keep the rest
                 pass
         return total
 
@@ -96,7 +96,7 @@ def pct(xs, p):
 
 def main():
     argv = sys.argv[1:]
-    cmd = argv[argv.index("--") + 1:]
+    cmd = argv[argv.index("--") + 1:] if "--" in argv else []
     if "--self-test" in argv:
         assert has_results({"structuredContent": {"results": [{"chunk_id": "c"}]}})
         assert not has_results({"structuredContent": {"results": []}})
