@@ -3,6 +3,9 @@ name = "refdesk-search"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Read-only search and retrieval over a RefDesk index."
+repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 refdesk-core = { version = "0.1.0", path = "../refdesk-core" }
@@ -12,5 +15,7 @@ tantivy = "0.27.0"
 tracing = "0.1.44"
 
 [dev-dependencies]
+refdesk-crawler = { path = "../refdesk-crawler", features = ["test-server"] }
 refdesk-indexer = { version = "0.1.0", path = "../refdesk-indexer" }
 tempfile = "3.27.0"
+tokio = { version = "1.54.2", features = ["rt-multi-thread"] }

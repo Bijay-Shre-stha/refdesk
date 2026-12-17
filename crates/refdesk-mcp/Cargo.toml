@@ -3,6 +3,9 @@ name = "refdesk-mcp"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+description = "Read-only MCP server for RefDesk."
+repository.workspace = true
+readme.workspace = true
 
 [dependencies]
 refdesk-core = { version = "0.1.0", path = "../refdesk-core" }

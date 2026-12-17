@@ -343,6 +343,23 @@ async fn document_pages_rejoin_exactly_over_multibyte_text() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn document_page_defaults_to_8000_chars() {
+    let text = "wombat ".repeat(2000); // 14,000 chars
+    let fx = Fixture::new(&[("Long", &[("", text.as_str())])]);
+    let client = connect(&fx.cfg).await;
+    let doc = call(&client, "search_docs", json!({"query": "wombat"}))
+        .await
+        .unwrap()["results"][0]["document_id"]
+        .clone();
+    let p = call(&client, "get_document", json!({"document_id": doc}))
+        .await
+        .unwrap();
+    assert_eq!(p["returned_chars"], 8000);
+    assert_eq!(p["truncated"], true);
+    assert_eq!(p["next_offset"], 8000);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn sources_and_status() {
     let fx = Fixture::new(&[("A", &[("", "one"), ("", "two")]), ("B", &[("", "three")])]);
     let client = connect(&fx.cfg).await;

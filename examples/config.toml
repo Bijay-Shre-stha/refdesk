@@ -1,0 +1,36 @@
+# RefDesk configuration (spec §13). Copy to ~/.refdesk/config.toml and change what you need;
+# every key is optional and defaults to the value shown. Invalid values are rejected at
+# startup with a message naming the key.
+
+[general]
+data_dir = "~/.refdesk"       # SQLite metadata, Tantivy index and the writer lock live here
+log_level = "info"            # trace | debug | info | warn | error (logs go to stderr)
+
+[crawler]
+max_pages = 5000              # stop a crawl after this many pages
+max_depth = 10                # link hops from the source URL
+concurrency = 5               # parallel requests per crawl
+request_timeout_secs = 20
+max_retries = 3               # transient failures only (timeouts, 5xx)
+delay_between_requests_ms = 250
+max_response_bytes = 5242880  # 5 MiB; larger pages are skipped
+respect_robots_txt = true
+
+[chunking]
+target_words = 300
+min_words = 50
+max_words = 500
+overlap_words = 50
+
+[search]
+default_limit = 5             # results when the caller gives no limit
+max_limit = 20                # hard cap, whatever the caller asks for
+max_results_per_document = 2
+snippet_max_chars = 1200
+
+[mcp]
+document_max_chars = 8000     # largest get_document page the server returns
+reader_reload_interval_secs = 2  # accepted but unused: the server checks for new index data before every search
+
+[storage]
+sqlite_busy_timeout_ms = 5000
