@@ -1,5 +1,7 @@
 # RefDesk
 
+[![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/refdesk/)
+
 A local reference desk for your documentation. Search and retrieve technical docs through MCP.
 
 RefDesk crawls documentation websites, stores them on your machine (SQLite + Tantivy), and serves them to AI assistants through a **read-only** MCP server. It ships as one native binary: no Docker, Python, Node or hosted backend.
