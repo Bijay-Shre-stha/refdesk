@@ -4,6 +4,17 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-21
+
+### Added
+
+- `cargo binstall refdesk` installs the prebuilt binary.
+- `server.json`, and the server name in the README, for the MCP Registry.
+
+### Changed
+
+- The README starts with the quick start. No behaviour changes.
+
 ## [0.5.0] - 2026-12-20
 
 ### Added

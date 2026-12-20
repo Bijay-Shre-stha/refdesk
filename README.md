@@ -2,9 +2,31 @@
 
 [![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/refdesk/)
 
-A local reference desk for your documentation. Search and retrieve technical docs through MCP.
+**Your AI assistant guesses at crate APIs. RefDesk gives it the docs for the exact versions in your `Cargo.lock`.**
 
-RefDesk crawls documentation websites, stores them on your machine (SQLite + Tantivy), and serves them to AI assistants through a **read-only** MCP server. It ships as one native binary: no Docker, Python, Node or hosted backend.
+RefDesk indexes documentation on your machine and serves it to Claude Code, Codex, Cursor, VS Code and other MCP clients through a **read-only** server. It works for Rust crates and for most public documentation sites. One native binary: no Docker, Python, Node or cloud account.
+
+## Quick start
+
+In a Rust project:
+
+```bash
+cargo install refdesk   # needs Rust; for prebuilt binaries, see Installation below
+refdesk setup --yes     # connect Claude Code, Codex, VS Code and Cursor (without --yes: only list the changes)
+refdesk sync            # index the docs.rs pages for the direct dependencies in Cargo.lock
+```
+
+Restart your AI client and ask it about one of your dependencies. A project with many dependencies can take a while to index; `refdesk sync --dry-run` lists them first.
+
+For any other documentation site:
+
+```bash
+refdesk add https://doc.rust-lang.org/book/      # prints the source id, e.g. src_3f9a1c2b7d4e8f01
+refdesk index src_3f9a1c2b7d4e8f01               # crawl, extract, chunk, index
+refdesk search "ownership and borrowing"
+```
+
+To connect a client by hand, see [MCP integration](#mcp-integration).
 
 ## Why
 
@@ -12,6 +34,9 @@ AI coding assistants guess when they don't have the docs for the library version
 
 ## Features
 
+- **Match your project:** `refdesk sync` indexes the docs.rs pages for the dependency versions in `Cargo.lock`.
+- **Connect your AI clients** with `refdesk setup`: Claude Code, Codex, VS Code and Cursor.
+- **Share an index offline** as a single pack file (`refdesk pack export` and `pack import`).
 - **Crawl documentation sites** through sitemaps and in-scope links, with robots.txt support and page, depth, size and timeout limits.
 - **Extract the content** (headings, paragraphs, lists, links, code blocks) and **chunk it deterministically**: about 300 words per chunk, with code blocks kept whole where possible.
 - **Full-text search** (BM25, title and heading boosts) from the CLI or over MCP.
@@ -68,21 +93,15 @@ Every guarantee below is enforced in code and checked by a test.
 | No silently inconsistent data after a crash | Every change is journaled; interrupted operations are recovered or flagged for repair | `recovery_after_a_crash_at_each_step` ([indexer](crates/refdesk-indexer/src/mutation.rs)), `a_dead_writers_journal_entry_requires_recovery` ([search](crates/refdesk-search/src/tests.rs)) |
 | The crawler can't be pointed at your network | Loopback, private, link-local and cloud-metadata addresses are blocked, and the resolved IP is checked on every redirect | `blocked_literal_urls`, `redirects_are_validated_on_every_hop`, `loopback_hostname_is_blocked_by_the_resolver` ([crawler](crates/refdesk-crawler/src)) |
 
-## Architecture
-
-```text
-refdesk CLI ──writes──▶ SQLite (canonical content, metadata, op journal)
-   │                    Tantivy (search index)
-   │ index / refresh / sync / remove: exclusive writer lock
-   ▼
-refdesk serve (MCP, stdio) ──reads only──▶ SQLite + Tantivy
-```
-
-The workspace has one crate per stage: `discovery` → `crawler` → `extractor` → `chunker` → `storage` + `indexer` → `search` → `mcp` / `cli`. SQLite and Tantivy can't commit atomically together, so every change goes through a journal: Tantivy commits first, then SQLite, then the index generation goes up. The MCP server reloads its reader when the generation changes.
-
 ## Installation
 
 **Prebuilt binary:** download the archive for your platform from the [latest release](https://github.com/Bijay-Shre-stha/refdesk/releases/latest): Windows (x86_64), Linux (x86_64), macOS (Apple silicon and Intel). Unpack it, put `refdesk` (or `refdesk.exe`) on your `PATH`, and check it against `SHA256SUMS.txt`.
+
+**With [cargo-binstall](https://github.com/cargo-bins/cargo-binstall)**, which downloads the same prebuilt binary instead of compiling:
+
+```bash
+cargo binstall refdesk
+```
 
 **From source**, with a stable Rust toolchain:
 
@@ -90,7 +109,7 @@ The workspace has one crate per stage: `discovery` → `crawler` → `extractor`
 cargo install refdesk
 ```
 
-This installs `refdesk` into `~/.cargo/bin`. Either way, check it with `refdesk version`.
+Both cargo commands install `refdesk` into `~/.cargo/bin`. Whichever you use, check it with `refdesk version`.
 
 ### Updating
 
@@ -102,27 +121,6 @@ refdesk update           # download the latest release, verify it against SHA256
 `refdesk update` waits for no one: if an `index`, `refresh`, `sync`, `remove` or `pack import` is running, it refuses and asks you to retry. If you installed with cargo, run `cargo install refdesk` instead; `refdesk update` leaves cargo's copy alone.
 
 Other commands print a one-line notice on stderr, at most once a day, when a newer release exists. `refdesk serve` never checks. To turn the notice off, set `update_check = false` under `[general]` in `config.toml`.
-
-## Quick start
-
-In a Rust project:
-
-```bash
-refdesk setup --yes     # connect Claude Code, Codex, VS Code and Cursor (without --yes: only list the changes)
-refdesk sync            # index the docs.rs pages for the direct dependencies in Cargo.lock
-```
-
-Restart your AI client and ask it about one of your dependencies. A project with many dependencies can take a while to index; `refdesk sync --dry-run` lists them first.
-
-For any other documentation site:
-
-```bash
-refdesk add https://doc.rust-lang.org/book/      # prints the source id, e.g. src_3f9a1c2b7d4e8f01
-refdesk index src_3f9a1c2b7d4e8f01               # crawl, extract, chunk, index
-refdesk search "ownership and borrowing"
-```
-
-To connect a client by hand, see [MCP integration](#mcp-integration).
 
 ## CLI usage
 
@@ -231,7 +229,7 @@ Optional: `~/.refdesk/config.toml` (or `<data-dir>/config.toml`). See [examples/
 
 - Public HTML documentation websites, discovered through sitemaps and links within the source's host and path.
 
-Not supported in v0.1: pages that need JavaScript to render, sites behind a login, local Markdown folders, Git repositories, PDFs.
+Not supported yet: pages that need JavaScript to render, sites behind a login, local Markdown folders, Git repositories, PDFs.
 
 ## Security
 
@@ -240,6 +238,18 @@ Not supported in v0.1: pages that need JavaScript to render, sites behind a logi
 - **MCP:** read-only, with bounded responses (see [Safe to hand to an agent](#safe-to-hand-to-an-agent)).
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Architecture
+
+```text
+refdesk CLI ──writes──▶ SQLite (canonical content, metadata, op journal)
+   │                    Tantivy (search index)
+   │ index / refresh / sync / remove: exclusive writer lock
+   ▼
+refdesk serve (MCP, stdio) ──reads only──▶ SQLite + Tantivy
+```
+
+The workspace has one crate per stage: `discovery` → `crawler` → `extractor` → `chunker` → `storage` + `indexer` → `search` → `mcp` / `cli`. SQLite and Tantivy can't commit atomically together, so every change goes through a journal: Tantivy commits first, then SQLite, then the index generation goes up. The MCP server reloads its reader when the generation changes.
 
 ## Development
 
@@ -264,6 +274,12 @@ Next ([phase 12](docs/phases/phase-12-setup-and-sync.md)): ready-made doc packs,
 ## Contributing
 
 Contributions are welcome, especially in documentation extraction, search relevance, cross-platform support, crawler reliability, MCP compatibility, benchmarks and tests. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Links
+
+- [Crate on crates.io](https://crates.io/crates/refdesk)
+- [RefDesk on Rustyard](https://rustyard.store/apps/refdesk/)
+- MCP Registry name: `mcp-name: io.github.Bijay-Shre-stha/refdesk`
 
 ## License
 
