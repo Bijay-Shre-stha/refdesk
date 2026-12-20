@@ -16,12 +16,12 @@ path = "src/main.rs"
 [dependencies]
 anyhow = "1.0.105"
 clap = { version = "4.6.10", features = ["derive"] }
-refdesk-core = { version = "0.4.0", path = "../refdesk-core" }
-refdesk-crawler = { version = "0.4.0", path = "../refdesk-crawler" }
-refdesk-indexer = { version = "0.4.0", path = "../refdesk-indexer" }
-refdesk-mcp = { version = "0.4.0", path = "../refdesk-mcp" }
-refdesk-search = { version = "0.4.0", path = "../refdesk-search" }
-refdesk-storage = { version = "0.4.0", path = "../refdesk-storage" }
+refdesk-core = { version = "0.5.0", path = "../refdesk-core" }
+refdesk-crawler = { version = "0.5.0", path = "../refdesk-crawler" }
+refdesk-indexer = { version = "0.5.0", path = "../refdesk-indexer" }
+refdesk-mcp = { version = "0.5.0", path = "../refdesk-mcp" }
+refdesk-search = { version = "0.5.0", path = "../refdesk-search" }
+refdesk-storage = { version = "0.5.0", path = "../refdesk-storage" }
 self-replace = "1"
 self_update = { version = "1.4.0", default-features = false, features = ["reqwest", "rustls", "github", "archive-tar", "compression-tar-gz", "archive-zip", "compression-zip-deflate", "checksums"] }
 serde = { version = "1.0.230", features = ["derive"] }
@@ -35,7 +35,7 @@ url = "2.5.9"
 
 [dev-dependencies]
 flate2 = "1"
-refdesk-crawler = { version = "0.4.0", path = "../refdesk-crawler", features = ["test-server"] }
+refdesk-crawler = { version = "0.5.0", path = "../refdesk-crawler", features = ["test-server"] }
 sha2 = "0.11.3"
 tar = "0.4"
 tokio = { version = "1.54.2", features = ["rt-multi-thread"] }

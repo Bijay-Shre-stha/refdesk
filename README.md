@@ -255,8 +255,9 @@ The full specification is [docs/refdesk.md](docs/refdesk.md). The build phases a
 Shipped in v0.2.0: **shareable offline packs** (`refdesk pack export` / `pack import`).
 Shipped in v0.3.0: **self-update** (`refdesk update`, checked against `SHA256SUMS.txt`).
 Shipped in v0.4.0: **Rust docs desk** (`refdesk add --cargo-lock`, rustdoc pages titled by item path).
+Shipped in v0.5.0: **setup and sync** (`refdesk setup`, `refdesk sync`).
 
-Later, from spec §24: local Markdown and Git ingestion, hybrid search with local embeddings, a TUI.
+Next ([phase 12](docs/phases/phase-12-setup-and-sync.md)): ready-made doc packs, `llms.txt` and Markdown pages, local folders and Git repositories, local semantic search.
 
 ## Contributing
 

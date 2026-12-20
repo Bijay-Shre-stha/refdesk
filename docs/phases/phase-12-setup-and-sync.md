@@ -93,7 +93,7 @@ A Rust project goes from a fresh install to searchable docs in two commands: `re
 
 - [x] README: a two-command quick start, both commands in the CLI table, and how to undo setup.
 - [x] Spec §12: add `sync` and `setup`. `CLAUDE.md` and §6.2: add `sync` to the commands that take the writer lock.
-- [ ] (CHANGELOG entry done.) Version 0.5.0 in every crate. Merging the version bump to `main` publishes the release, so it goes last.
+- [x] CHANGELOG entry, and version 0.5.0 in every crate. Merging the version bump to `main` publishes the release, so it goes last.
 
 ### Done when
 
