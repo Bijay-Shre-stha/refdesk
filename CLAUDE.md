@@ -39,7 +39,7 @@ Tokio, reqwest, scraper, tantivy, rusqlite, serde, clap, rmcp, tracing, thiserro
 
 ## Non-negotiable invariants
 
-- **The CLI is the only index writer.** `index`, `refresh` and `remove` take an exclusive **OS-backed** file lock at `~/.refdesk/locks/writer.lock`. Never use file existence as the lock (§6.2).
+- **The CLI is the only index writer.** `index`, `refresh`, `sync` and `remove` take an exclusive **OS-backed** file lock at `~/.refdesk/locks/writer.lock`. Never use file existence as the lock (§6.2).
 - **The MCP server is read-only.** It never crawls, writes, refreshes or removes. It exposes **exactly five** tools: `search_docs`, `get_chunk`, `get_document`, `list_sources`, `get_source_status` (§11).
 - **SQLite** runs with `journal_mode=WAL`, `busy_timeout=5000` and `foreign_keys=ON`. Keep transactions short, and never hold a write transaction during network I/O (§6.3).
 - **SQLite and Tantivy are not atomic together.** Every mutation goes through the `index_operations` journal (pending → index_committed → metadata_committed → completed/failed). Commit Tantivy, then SQLite, then bump `generation`. On startup, detect incomplete ops and recover or ask for repair; never silently serve inconsistent data (§6.5).
@@ -62,7 +62,7 @@ Project skills (`.claude/skills/`) hold the detailed procedures behind the invar
 
 | When | Skill |
 |---|---|
-| index / refresh / remove / recovery / writer lock | `refdesk-index-mutation` |
+| index / refresh / sync / remove / recovery / writer lock | `refdesk-index-mutation` |
 | MCP server, search shaping, snippets, paging | `refdesk-mcp-tools` |
 | Any HTTP fetch, URLs, robots, redirects | `refdesk-crawler-safety` |
 | All code-writing; end-of-phase review | `ponytail:ponytail`, `ponytail:ponytail-review` |

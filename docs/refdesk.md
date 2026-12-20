@@ -1134,6 +1134,22 @@ refdesk serve
 
 The server opens the index read-only and exposes the five MCP tools.
 
+## 12.9 Sync a Project
+
+```bash
+refdesk sync [--lock <path>] [--all | --only <crates>] [--dry-run]
+```
+
+Indexes the docs.rs pages for the crates in `Cargo.lock` that aren't indexed yet, direct dependencies by default. It holds the writer lock for the whole run, and each crate is a normal `index` operation (§12.3). It never removes a source, and leaves partially indexed ones to `refresh`.
+
+## 12.10 Connect AI Clients
+
+```bash
+refdesk setup [--client <clients>] [--yes]
+```
+
+Registers `refdesk serve` with the AI clients it finds and adds a rule telling the agent when to use it. Without `--yes` it only lists the changes. It never replaces an existing entry, and refuses configuration files it can't parse.
+
 ---
 
 # 13. Configuration

@@ -4,6 +4,17 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
+### Added
+
+- `refdesk sync` indexes the docs.rs pages for the dependencies in a project's `Cargo.lock` that aren't indexed yet, in one command. Direct dependencies by default; `--all`, `--only` and `--dry-run` change that. Running it again continues where it stopped.
+- `refdesk setup` connects Claude Code, Codex, VS Code and Cursor to the MCP server, and tells the agent to search RefDesk first. It only lists the changes unless you pass `--yes`, and never replaces an existing `refdesk` entry.
+
+### Changed
+
+- The MCP server's instructions now tell clients when to use it. The five tools are unchanged.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added

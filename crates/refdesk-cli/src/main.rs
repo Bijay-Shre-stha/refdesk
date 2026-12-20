@@ -5,13 +5,15 @@ use anyhow::Result;
 use clap::{Parser, Subcommand};
 use refdesk_core::{Config, RefDeskError};
 use refdesk_crawler::{NetworkPolicy, validate_source_url};
-use refdesk_indexer::{Mode, Store, WriterLock, pack};
+use refdesk_indexer::{Mode, Report, Store, WriterLock, pack};
 use refdesk_search::SearchService;
 use refdesk_storage::Db;
 use tracing_subscriber::EnvFilter;
 use url::Url;
 
 mod cargo_lock;
+mod setup;
+mod sync;
 mod update;
 
 /// A local reference desk for your documentation.
@@ -63,6 +65,21 @@ enum Command {
     Index { source_id: String },
     /// Re-crawl and update a source
     Refresh { source_id: String },
+    /// Index the docs for this project's Cargo.lock dependencies that aren't indexed yet
+    Sync {
+        /// Cargo.lock to read (default: in this directory or its nearest parent)
+        #[arg(long)]
+        lock: Option<PathBuf>,
+        /// Include indirect dependencies
+        #[arg(long)]
+        all: bool,
+        /// Only these crates, direct or not (comma-separated)
+        #[arg(long, value_delimiter = ',', conflicts_with = "all")]
+        only: Vec<String>,
+        /// Only list what would be indexed
+        #[arg(long)]
+        dry_run: bool,
+    },
     /// Search indexed content
     Search {
         query: String,
@@ -87,6 +104,15 @@ enum Command {
     /// Export a source to an offline pack, or import one
     #[command(subcommand)]
     Pack(PackCommand),
+    /// Connect AI clients (Claude Code, Codex, VS Code, Cursor) to the MCP server
+    Setup {
+        /// Only these clients (comma-separated; default: every one found)
+        #[arg(long, value_delimiter = ',')]
+        client: Vec<setup::Client>,
+        /// Make the changes (default: only list them)
+        #[arg(long)]
+        yes: bool,
+    },
     /// Update refdesk to the latest GitHub release
     Update {
         /// Only print the current and latest version
@@ -254,8 +280,14 @@ fn main() -> Result<()> {
             );
             Ok(())
         }
-        Command::Index { source_id } => sync(&cfg, &source_id, Mode::Index),
-        Command::Refresh { source_id } => sync(&cfg, &source_id, Mode::Refresh),
+        Command::Index { source_id } => index_source(&cfg, &source_id, Mode::Index),
+        Command::Refresh { source_id } => index_source(&cfg, &source_id, Mode::Refresh),
+        Command::Sync {
+            lock,
+            all,
+            only,
+            dry_run,
+        } => sync_lock(&cfg, lock, all, &only, dry_run),
         Command::Remove { source_id } => {
             let generation = Store::open(&cfg)?.remove(&source_id)?;
             println!("Removed {source_id} (generation {generation})");
@@ -322,9 +354,67 @@ fn main() -> Result<()> {
             Ok(())
         }
         Command::Serve => Ok(refdesk_mcp::serve(cfg)?),
+        Command::Setup { client, yes } => set_up(cli.data_dir.as_deref(), &client, yes),
         Command::Update { check } => self_update(&cfg, check),
         Command::Version => unreachable!("handled above"),
     }
+}
+
+fn set_up(data_dir: Option<&std::path::Path>, only: &[setup::Client], yes: bool) -> Result<()> {
+    use clap::ValueEnum;
+    let env = setup::Env::detect(data_dir)?;
+    let clients: Vec<_> = setup::Client::value_variants()
+        .iter()
+        .copied()
+        .filter(|c| only.contains(c) || (only.is_empty() && env.installed(*c)))
+        .collect();
+    if clients.is_empty() {
+        println!("No supported client found (Claude Code, Codex, VS Code, Cursor).");
+        println!(
+            "Any other MCP client: run {} {}",
+            env.exe,
+            env.args.join(" ")
+        );
+        return Ok(());
+    }
+    let mut failed = 0;
+    for c in &clients {
+        println!("{}", c.label());
+        // One client failing doesn't stop the others.
+        match setup::plan(*c, &env) {
+            Ok(steps) => {
+                for step in steps {
+                    println!("  {step}");
+                    if yes && let Err(e) = setup::apply(&step, &env) {
+                        println!("  failed: {e:#}");
+                        failed += 1;
+                    }
+                }
+            }
+            Err(e) => {
+                println!("  failed: {e:#}");
+                failed += 1;
+            }
+        }
+    }
+    let paste: Vec<_> = clients.iter().filter(|c| c.needs_paste()).collect();
+    if !paste.is_empty() {
+        let names: Vec<_> = paste.iter().map(|c| c.label()).collect();
+        println!(
+            "\nPaste this into the user rules or instructions of {}:\n\n{}",
+            names.join(" and "),
+            setup::RULE
+        );
+    }
+    if !yes {
+        println!("\nNothing was changed: add --yes to apply.");
+    } else if failed == 0 {
+        println!("\nDone. Restart the clients, then run `refdesk sync` in a Rust project.");
+    }
+    if failed > 0 {
+        anyhow::bail!("{failed} setup steps failed");
+    }
+    Ok(())
 }
 
 fn self_update(cfg: &Config, check: bool) -> Result<()> {
@@ -416,9 +506,7 @@ fn print_json(v: &impl serde::Serialize) -> Result<()> {
     Ok(())
 }
 
-fn sync(cfg: &Config, source_id: &str, mode: Mode) -> Result<()> {
-    let store = Store::open(cfg)?;
-    let r = store.sync(cfg, source_id, mode, NetworkPolicy::default())?;
+fn print_report(source_id: &str, r: &Report) {
     println!(
         "{source_id}: {} - {} pages crawled, {} failed; {} documents updated ({} chunks), {} unchanged, {} removed; generation {}",
         r.status,
@@ -430,6 +518,53 @@ fn sync(cfg: &Config, source_id: &str, mode: Mode) -> Result<()> {
         r.deleted,
         r.generation
     );
+}
+
+fn sync_lock(
+    cfg: &Config,
+    lock: Option<PathBuf>,
+    all: bool,
+    only: &[String],
+    dry_run: bool,
+) -> Result<()> {
+    let lock = match lock {
+        Some(l) => l,
+        None => sync::find_lock(&std::env::current_dir()?)?,
+    };
+    let text = std::fs::read_to_string(&lock)
+        .map_err(|e| anyhow::anyhow!("cannot read {}: {e}", lock.display()))?;
+    // Crates named with --only are wanted whether or not they are direct dependencies.
+    let direct_only = !all && only.is_empty();
+    let targets = cargo_lock::crates(&text, only, direct_only)?
+        .iter()
+        .map(sync::Target::from_crate)
+        .collect::<refdesk_core::Result<Vec<_>>>()?;
+    println!("{} crate versions from {}", targets.len(), lock.display());
+    if dry_run {
+        return Ok(sync::dry_run(cfg, targets)?);
+    }
+    let s = sync::run(cfg, targets, NetworkPolicy::default())?;
+    println!(
+        "{} indexed, {} partly indexed, {} skipped, {} failed.",
+        s.indexed, s.partial, s.skipped, s.failed
+    );
+    // Same exit codes as `index`: 1 = error, 2 = committed but incomplete.
+    if s.failed > 0 {
+        anyhow::bail!(
+            "{} crates could not be indexed; run `refdesk sync` again to retry them",
+            s.failed
+        );
+    }
+    if s.partial > 0 {
+        std::process::exit(2);
+    }
+    Ok(())
+}
+
+fn index_source(cfg: &Config, source_id: &str, mode: Mode) -> Result<()> {
+    let store = Store::open(cfg)?;
+    let r = store.sync(cfg, source_id, mode, NetworkPolicy::default())?;
+    print_report(source_id, &r);
     if r.stats.failed > 0 {
         println!(
             "Some pages failed; see `refdesk status {source_id}`. Run `refdesk refresh {source_id}` to retry."

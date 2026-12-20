@@ -226,7 +226,8 @@ impl ServerHandler for RefDeskServer {
         ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
             .with_server_info(Implementation::new("refdesk", env!("CARGO_PKG_VERSION")))
             .with_instructions(
-                "Read-only search over locally indexed documentation. Start with search_docs, then \
+                "Read-only search over locally indexed documentation. Use it before answering \
+             questions about a library, framework or API. Start with search_docs, then \
              get_chunk or get_document for full text. Indexing happens outside this server, \
              through the refdesk CLI.",
             )
