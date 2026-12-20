@@ -113,10 +113,10 @@ A Rust project goes from a fresh install to searchable docs in two commands: `re
 
 ### Design
 
-- **A catalog file, not a service.** A separate public repository holds `catalog.json`; the packs are GitHub Release files. Nothing to host or pay for.
-- **One signature covers everything.** The catalog is signed, and lists the SHA-256 and size of every pack. RefDesk has the public key built in and checks the signature, then the hash, then runs the existing `pack::read` checks. This closes the gap phase 9 left open: today's checksum catches damage, not forgery. Candidate: `minisign-verify` (small, verification only); confirm its license and state first.
+- **A catalog file, not a service.** `catalog.json` lives in this repository and is compiled into the binary. The packs are GitHub Release files in a separate public repository, `refdesk-packs`. Nothing to host or pay for.
+- **No signing key.** The built-in catalog pins the SHA-256 and size of every pack, so a file swapped in `refdesk-packs` is refused. RefDesk checks the hash, then runs the existing `pack::read` checks. Trust rests on the RefDesk release itself, which users already rely on. The cost: adding or updating a pack needs a RefDesk release. `ponytail:` move to a signed, downloadable catalog if packs start changing more often than releases.
 - **A catalog entry holds:** name, ecosystem and package names (`cargo:tokio`, `npm:react`, `pypi:requests`), docs version, docs URL, license, and optionally a pack (URL, size, SHA-256). An entry without a pack is still useful: it says which site to crawl.
-- **No rollback:** the catalog carries an increasing number, and RefDesk refuses one older than the last it accepted.
+- **`refdesk-packs` files never change once published.** An updated pack gets a new file name, so older RefDesk versions keep working.
 - **Import is unchanged:** `Store::import`, behind the writer lock and journal.
 - **Only publish docs we may redistribute.** Each entry records its license, and the license text ships beside the pack. No clear license means a catalog entry with the URL only.
 - **`sync` for npm and Python** reads `package-lock.json` and `uv.lock`, takes the direct dependencies and looks them up in the catalog. Packages it doesn't know are listed, not guessed.
@@ -124,18 +124,17 @@ A Rust project goes from a fresh install to searchable docs in two commands: `re
 
 ### Tasks
 
-- [ ] Decide with the user: catalog repository name, who holds the signing key, and how it is rotated if lost. The private key never enters either repository.
-- [ ] Catalog format, with a version number, size limits and strict parsing.
-- [ ] Fetch, verify and cache the catalog. Offline, use the cached copy and say how old it is.
+- [x] Decide with the user (2026-12-21): the pack repository is `refdesk-packs`, and the catalog is built into RefDesk with pinned hashes instead of being signed.
+- [ ] Catalog format, parsed strictly. A test parses the built-in catalog, so a bad entry fails CI.
 - [ ] `refdesk pack search <text>` and `refdesk pack get <name>[@version]`. Reuse the updater's GitHub download code, enforce `pack_max_bytes` while downloading, and import only after the hash matches.
 - [ ] `sync` prefers an exact-version pack from the catalog over crawling docs.rs.
 - [ ] `sync` for `package-lock.json` and `uv.lock`. `ponytail:` other lockfiles (pnpm, yarn, Poetry) when someone asks.
-- [ ] A script for the catalog repository that crawls, exports, hashes and signs packs.
+- [ ] A script that crawls, exports and hashes packs, and prints their catalog entries.
 - [ ] First catalog: about 20 popular, clearly licensed projects.
 
 ### Done when
 
-- [ ] A changed catalog, wrong signature, older catalog, wrong hash, oversized or cut-off download is refused, and nothing reaches the index. One test each.
+- [ ] A wrong hash, wrong size, oversized or cut-off download is refused, and nothing reaches the index. One test each.
 - [ ] `pack get` from a local test server makes the docs searchable with no crawl request.
 - [ ] Fixture lockfiles for npm and Python give the expected matches and the expected "not in the catalog" list.
 - [ ] Manual check: `pack get` for a real pack on Windows and Linux.

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Bijay-Shre-stha/refdesk",
+  "title": "RefDesk",
+  "description": "Read-only search over docs indexed on your machine, including your Cargo.lock crate versions.",
+  "repository": {
+    "url": "https://github.com/Bijay-Shre-stha/refdesk",
+    "source": "github"
+  },
+  "version": "0.5.1",
+  "packages": [
+    {
+      "registryType": "cargo",
+      "identifier": "refdesk",
+      "version": "0.5.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "serve"
+        }
+      ]
+    }
+  ]
+}

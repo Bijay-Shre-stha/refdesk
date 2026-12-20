@@ -1998,7 +1998,7 @@ dependencies = [
 
 [[package]]
 name = "refdesk"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -2026,14 +2026,14 @@ dependencies = [
 
 [[package]]
 name = "refdesk-chunker"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "refdesk-core",
 ]
 
 [[package]]
 name = "refdesk-core"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde",
  "sha2",
@@ -2044,7 +2044,7 @@ dependencies = [
 
 [[package]]
 name = "refdesk-crawler"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "refdesk-core",
  "refdesk-discovery",
@@ -2056,7 +2056,7 @@ dependencies = [
 
 [[package]]
 name = "refdesk-discovery"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "roxmltree",
  "scraper",
@@ -2066,7 +2066,7 @@ dependencies = [
 
 [[package]]
 name = "refdesk-extractor"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "refdesk-core",
  "scraper",
@@ -2074,7 +2074,7 @@ dependencies = [
 
 [[package]]
 name = "refdesk-indexer"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "refdesk-chunker",
  "refdesk-core",
@@ -2095,7 +2095,7 @@ dependencies = [
 
 [[package]]
 name = "refdesk-mcp"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "refdesk-core",
  "refdesk-indexer",
@@ -2110,7 +2110,7 @@ dependencies = [
 
 [[package]]
 name = "refdesk-search"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "refdesk-core",
  "refdesk-crawler",
@@ -2126,7 +2126,7 @@ dependencies = [
 
 [[package]]
 name = "refdesk-storage"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "refdesk-core",
  "rusqlite",
