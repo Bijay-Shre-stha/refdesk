@@ -62,7 +62,7 @@ Every guarantee below is enforced in code and checked by a test.
 | Exactly five tools, no refresh or mutation tool | Fixed tool router | `exposes_exactly_the_five_read_only_tools` ([MCP tests](crates/refdesk-mcp/src/tests.rs)) |
 | Bounded responses, whatever the client asks for | Server-side limits: 5 results by default, at most 20, at most 2 per document, snippets up to 1,200 chars, document pages up to 8,000 chars | `search_limits_are_enforced_server_side` ([MCP tests](crates/refdesk-mcp/src/tests.rs)) |
 | Unicode-safe paging | Offsets count characters, not bytes | `document_pages_rejoin_exactly_over_multibyte_text` ([MCP tests](crates/refdesk-mcp/src/tests.rs)) |
-| One writer at a time | Exclusive OS file lock for `index`, `refresh` and `remove`; released even if the process dies | `second_lock_fails_and_drop_releases`, `lock_released_when_holder_process_dies` ([indexer](crates/refdesk-indexer/src/lib.rs)) |
+| One writer at a time | Exclusive OS file lock for `index`, `refresh`, `sync` and `remove`; released even if the process dies | `second_lock_fails_and_drop_releases`, `lock_released_when_holder_process_dies` ([indexer](crates/refdesk-indexer/src/lib.rs)) |
 | No silently inconsistent data after a crash | Every change is journaled; interrupted operations are recovered or flagged for repair | `recovery_after_a_crash_at_each_step` ([indexer](crates/refdesk-indexer/src/mutation.rs)), `a_dead_writers_journal_entry_requires_recovery` ([search](crates/refdesk-search/src/tests.rs)) |
 | The crawler can't be pointed at your network | Loopback, private, link-local and cloud-metadata addresses are blocked, and the resolved IP is checked on every redirect | `blocked_literal_urls`, `redirects_are_validated_on_every_hop`, `loopback_hostname_is_blocked_by_the_resolver` ([crawler](crates/refdesk-crawler/src)) |
 
@@ -71,7 +71,7 @@ Every guarantee below is enforced in code and checked by a test.
 ```text
 refdesk CLI ──writes──▶ SQLite (canonical content, metadata, op journal)
    │                    Tantivy (search index)
-   │ index / refresh / remove: exclusive writer lock
+   │ index / refresh / sync / remove: exclusive writer lock
    ▼
 refdesk serve (MCP, stdio) ──reads only──▶ SQLite + Tantivy
 ```
@@ -97,11 +97,22 @@ refdesk update --check   # print the current and latest version, change nothing
 refdesk update           # download the latest release, verify it against SHA256SUMS.txt, replace the binary
 ```
 
-`refdesk update` waits for no one: if an `index`, `refresh`, `remove` or `pack import` is running, it refuses and asks you to retry. If you installed with cargo, run `cargo install refdesk` instead; `refdesk update` leaves cargo's copy alone.
+`refdesk update` waits for no one: if an `index`, `refresh`, `sync`, `remove` or `pack import` is running, it refuses and asks you to retry. If you installed with cargo, run `cargo install refdesk` instead; `refdesk update` leaves cargo's copy alone.
 
 Other commands print a one-line notice on stderr, at most once a day, when a newer release exists. `refdesk serve` never checks. To turn the notice off, set `update_check = false` under `[general]` in `config.toml`.
 
 ## Quick start
+
+In a Rust project:
+
+```bash
+refdesk setup --yes     # connect Claude Code, Codex, VS Code and Cursor (without --yes: only list the changes)
+refdesk sync            # index the docs.rs pages for the direct dependencies in Cargo.lock
+```
+
+Restart your AI client and ask it about one of your dependencies. A project with many dependencies can take a while to index; `refdesk sync --dry-run` lists them first.
+
+For any other documentation site:
 
 ```bash
 refdesk add https://doc.rust-lang.org/book/      # prints the source id, e.g. src_3f9a1c2b7d4e8f01
@@ -109,7 +120,7 @@ refdesk index src_3f9a1c2b7d4e8f01               # crawl, extract, chunk, index
 refdesk search "ownership and borrowing"
 ```
 
-Then connect your assistant (see [MCP integration](#mcp-integration)).
+To connect a client by hand, see [MCP integration](#mcp-integration).
 
 ## CLI usage
 
@@ -117,6 +128,8 @@ Then connect your assistant (see [MCP integration](#mcp-integration)).
 |---|---|
 | `refdesk add <url> [--name <name>]` | Register a source; prints its id |
 | `refdesk add --cargo-lock Cargo.lock [--only a,b] [--direct-only] [--yes]` | List (or with `--yes`, register) one docs.rs source per crates.io package version, named `<crate>@<version>` (see [Rust crates](#rust-crates)) |
+| `refdesk sync [--lock <path>] [--all \| --only a,b] [--dry-run]` | Index the docs for this project's dependencies that aren't indexed yet (see [Rust crates](#rust-crates)) |
+| `refdesk setup [--client claude,codex,vscode,cursor] [--yes]` | Connect AI clients to the MCP server (see [MCP integration](#mcp-integration)) |
 | `refdesk sources` | List sources with id, status and last index time |
 | `refdesk index <source-id>` | First crawl and index |
 | `refdesk refresh <source-id>` | Re-crawl; re-index only changed pages |
@@ -140,6 +153,16 @@ A refresh that can't reach some pages keeps them; it doesn't delete documents ju
 Index the docs.rs pages for the exact crate versions your project builds against:
 
 ```bash
+refdesk sync                      # direct dependencies, from Cargo.lock here or in a parent directory
+refdesk sync --only serde,tokio   # just these crates
+refdesk sync --all                # indirect dependencies too
+```
+
+`sync` skips versions that are already indexed, so run it again after `Cargo.lock` changes or if it was interrupted. One crate failing doesn't stop the others. It holds the writer lock until it finishes; the MCP server keeps answering meanwhile. It exits with 1 if a crate failed, and with 2 if only some pages did. A crate whose library name differs from its package name, or that has no docs on docs.rs, fails each time; use `--only` to leave it out, or `refdesk add` with the right URL.
+
+To choose sources one at a time instead:
+
+```bash
 refdesk add --cargo-lock Cargo.lock --direct-only          # list what would be registered
 refdesk add --cargo-lock Cargo.lock --direct-only --yes    # register them, one source per crate@version
 refdesk index <source-id>                                   # for each id it prints
@@ -147,11 +170,15 @@ refdesk index <source-id>                                   # for each id it pri
 
 Only crates.io packages are listed: path, git and other-registry packages have no docs.rs pages. Each source covers one crate version's directory on docs.rs, so other versions, `src/` pages and `all.html` are never crawled, and docs.rs's robots.txt and your crawler limits still apply. Rustdoc pages are titled by their item path (`tokio::sync::Mutex`), and each declaration is kept as one code block.
 
-After `Cargo.lock` changes, run the `--yes` command again: it registers the new versions and leaves existing ones alone. Old versions are never removed for you; use `refdesk remove <source-id>`.
+With `add`, run the `--yes` command again after `Cargo.lock` changes: it registers the new versions and leaves existing ones alone. Old versions are never removed for you; use `refdesk remove <source-id>`.
 
 ## MCP integration
 
-Any MCP client that launches stdio servers works: the command is `refdesk`, and the arguments are `["serve"]`.
+`refdesk setup` finds Claude Code, Codex, VS Code and Cursor, and lists what it would change; `refdesk setup --yes` makes the changes. It registers the MCP server for your user, never replaces an existing `refdesk` entry, and adds a short rule telling Claude Code and Codex to search RefDesk first. For VS Code and Cursor it prints that rule for you to paste.
+
+To undo it: `claude mcp remove refdesk -s user` and delete `~/.claude/rules/refdesk.md`; `codex mcp remove refdesk` and delete the `refdesk:start` to `refdesk:end` block in `~/.codex/AGENTS.md`; in VS Code and Cursor, delete the `refdesk` entry from the user `mcp.json`.
+
+To set a client up by hand: any MCP client that launches stdio servers works: the command is `refdesk`, and the arguments are `["serve"]`.
 
 | Client | Setup |
 |---|---|
