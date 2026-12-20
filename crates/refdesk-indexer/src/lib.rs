@@ -55,7 +55,7 @@ pub fn open_reader(index: &Index) -> Result<IndexReader> {
 /// The file's existence means nothing; only the lock does.
 #[derive(Debug)]
 pub struct WriterLock {
-    _file: File,
+    file: File,
 }
 
 impl WriterLock {
@@ -68,10 +68,19 @@ impl WriterLock {
             .write(true)
             .open(locks.join("writer.lock"))?;
         match file.try_lock() {
-            Ok(()) => Ok(Self { _file: file }),
+            Ok(()) => Ok(Self { file }),
             Err(TryLockError::WouldBlock) => Err(RefDeskError::WriterLockUnavailable),
             Err(TryLockError::Error(e)) => Err(e.into()),
         }
+    }
+}
+
+impl Drop for WriterLock {
+    /// Closing the file is not enough on Unix: a child process being spawned by another thread
+    /// briefly holds a copy of the descriptor, and the lock lives until every copy is closed.
+    fn drop(&mut self) {
+        // If this fails, closing the file still releases the lock.
+        let _ = self.file.unlock();
     }
 }
 
@@ -98,6 +107,16 @@ mod tests {
                 .contains("Another process is currently modifying")
         );
         drop(first);
+        WriterLock::acquire(dir.path()).unwrap();
+    }
+
+    /// What a child process inherits between fork and exec.
+    #[test]
+    fn drop_releases_even_if_the_handle_was_duplicated() {
+        let dir = tempfile::tempdir().unwrap();
+        let lock = WriterLock::acquire(dir.path()).unwrap();
+        let _copy = lock.file.try_clone().unwrap();
+        drop(lock);
         WriterLock::acquire(dir.path()).unwrap();
     }
 
