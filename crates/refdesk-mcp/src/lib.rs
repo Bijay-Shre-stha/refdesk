@@ -159,6 +159,7 @@ impl RefDeskServer {
 impl RefDeskServer {
     #[tool(
         description = "Search the indexed documentation. Returns at most 20 results (default 5), at most 2 per document, each with a snippet of up to 1,200 characters plus document_id and chunk_id. Use get_chunk or get_document for full text.",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false),
         input_schema = schema::<SearchDocsArgs>()
     )]
     fn search_docs(&self, Parameters(raw): Parameters<JsonObject>) -> CallToolResult {
@@ -171,6 +172,7 @@ impl RefDeskServer {
 
     #[tool(
         description = "Get one complete chunk by chunk_id, with its document and source.",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false),
         input_schema = schema::<GetChunkArgs>()
     )]
     fn get_chunk(&self, Parameters(raw): Parameters<JsonObject>) -> CallToolResult {
@@ -181,6 +183,7 @@ impl RefDeskServer {
 
     #[tool(
         description = "Get a page of a document's text. offset and max_chars count Unicode characters; max_chars defaults to 8000. When truncated is true, call again with offset = next_offset.",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false),
         input_schema = schema::<GetDocumentArgs>()
     )]
     fn get_document(&self, Parameters(raw): Parameters<JsonObject>) -> CallToolResult {
@@ -188,7 +191,13 @@ impl RefDeskServer {
     }
 
     #[tool(
-        description = "List the documentation sources: id, name, base URL, status, when each was last indexed, and imported_at (set when the source came from an offline pack rather than a crawl; null otherwise)."
+        description = "List the documentation sources: id, name, base URL, status, when each was last indexed, and imported_at (set when the source came from an offline pack rather than a crawl; null otherwise).",
+        annotations(
+            read_only_hint = true,
+            destructive_hint = false,
+            idempotent_hint = true,
+            open_world_hint = false
+        )
     )]
     fn list_sources(&self) -> CallToolResult {
         // §11.6 shape.
@@ -213,6 +222,7 @@ impl RefDeskServer {
 
     #[tool(
         description = "Indexing status of one source: document and chunk counts, the last crawl's results, and imported_at (set when the source came from an offline pack; its content is as old as last_indexed_at).",
+        annotations(read_only_hint = true, destructive_hint = false, idempotent_hint = true, open_world_hint = false),
         input_schema = schema::<SourceStatusArgs>()
     )]
     fn get_source_status(&self, Parameters(raw): Parameters<JsonObject>) -> CallToolResult {

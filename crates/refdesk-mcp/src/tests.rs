@@ -163,6 +163,20 @@ async fn exposes_exactly_the_five_read_only_tools() {
     let search = tools.iter().find(|t| t.name == "search_docs").unwrap();
     assert_eq!(search.input_schema["required"], json!(["query"]));
     assert!(search.input_schema["properties"]["limit"].is_object());
+    for t in &tools {
+        let hints = serde_json::to_value(&t.annotations).unwrap();
+        assert_eq!(
+            hints,
+            json!({
+                "readOnlyHint": true,
+                "destructiveHint": false,
+                "idempotentHint": true,
+                "openWorldHint": false
+            }),
+            "{}",
+            t.name
+        );
+    }
     let mut names: Vec<_> = tools.iter().map(|t| t.name.to_string()).collect();
     names.sort();
     assert_eq!(

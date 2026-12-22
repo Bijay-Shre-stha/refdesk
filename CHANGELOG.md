@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- All five MCP tools declare the read-only, destructive, idempotent and open-world hints, so clients can see that they only read local data.
+
 ## [0.5.1] - 2026-12-21
 
 ### Added
