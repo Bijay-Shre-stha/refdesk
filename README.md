@@ -1,6 +1,7 @@
 # RefDesk
 
 [![Listed on Rustyard](https://rustyard.store/badge.svg)](https://rustyard.store/apps/refdesk/)
+[![M8ven Score](https://m8ven.ai/badge/mcp/bijay-shre-stha/refdesk)](https://m8ven.ai/mcp/bijay-shre-stha/refdesk?s=readme)
 
 **Your AI assistant guesses at crate APIs. RefDesk gives it the docs for the exact versions in your `Cargo.lock`.**
 
