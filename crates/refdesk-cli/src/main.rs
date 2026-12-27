@@ -12,6 +12,8 @@ use tracing_subscriber::EnvFilter;
 use url::Url;
 
 mod cargo_lock;
+mod catalog;
+mod lockfiles;
 mod setup;
 mod sync;
 mod update;
@@ -65,15 +67,16 @@ enum Command {
     Index { source_id: String },
     /// Re-crawl and update a source
     Refresh { source_id: String },
-    /// Index the docs for this project's Cargo.lock dependencies that aren't indexed yet
+    /// Index the docs for this project's Rust, npm and Python dependencies that aren't indexed yet
     Sync {
-        /// Cargo.lock to read (default: in this directory or its nearest parent)
+        /// Cargo.lock, package-lock.json or uv.lock to read (default: every one in this
+        /// directory, or in its nearest parent that has one)
         #[arg(long)]
         lock: Option<PathBuf>,
         /// Include indirect dependencies
         #[arg(long)]
         all: bool,
-        /// Only these crates, direct or not (comma-separated)
+        /// Only these packages, direct or not (comma-separated)
         #[arg(long, value_delimiter = ',', conflicts_with = "all")]
         only: Vec<String>,
         /// Only list what would be indexed
@@ -101,7 +104,7 @@ enum Command {
         #[arg(long)]
         repair: bool,
     },
-    /// Export a source to an offline pack, or import one
+    /// Get a ready-made pack, or export and import your own
     #[command(subcommand)]
     Pack(PackCommand),
     /// Connect AI clients (Claude Code, Codex, VS Code, Cursor) to the MCP server
@@ -125,6 +128,16 @@ enum Command {
 
 #[derive(Subcommand)]
 enum PackCommand {
+    /// Find documentation in the built-in catalog
+    Search { text: String },
+    /// Download a ready-made pack and import it, with no crawl
+    Get {
+        /// Catalog name, such as `react` or `django@6.0`
+        name: String,
+        /// Replace an existing source with the same base URL
+        #[arg(long)]
+        replace: bool,
+    },
     /// Write one source to a portable, verifiable pack file
     Export {
         source_id: String,
@@ -251,6 +264,29 @@ fn main() -> Result<()> {
             }
             Ok(())
         }
+        Command::Pack(PackCommand::Search { text }) => {
+            let entries = catalog::builtin()?;
+            let found = catalog::search(&entries, &text);
+            if found.is_empty() {
+                println!(
+                    "Nothing in the catalog matches {text:?}. Any site can be added with `refdesk add <url>`."
+                );
+            }
+            for e in found {
+                let license = e.license.as_ref().map_or("license unclear", |l| &l.name);
+                let how = match &e.pack {
+                    Some(p) => format!(
+                        "refdesk pack get {} ({} KiB)",
+                        e.label(),
+                        p.size.div_ceil(1024)
+                    ),
+                    None => format!("no pack; refdesk add {}", e.url),
+                };
+                println!("{:<20} {license:<16} {how}", e.label());
+            }
+            Ok(())
+        }
+        Command::Pack(PackCommand::Get { name, replace }) => pack_get(&cfg, &name, replace),
         Command::Pack(PackCommand::Export { source_id, output }) => {
             let out = output.unwrap_or_else(|| PathBuf::from(format!("{source_id}.rdpack")));
             let m = pack::export(&cfg, &source_id, &out)?;
@@ -520,6 +556,38 @@ fn print_report(source_id: &str, r: &Report) {
     );
 }
 
+/// The download and every check on it come before the writer lock, so a bad pack or a slow
+/// network never blocks or touches the index.
+fn pack_get(cfg: &Config, name: &str, replace: bool) -> Result<()> {
+    let entries = catalog::builtin()?;
+    let Some(e) = catalog::find(&entries, name) else {
+        anyhow::bail!("{name} is not in the catalog; try `refdesk pack search <text>`");
+    };
+    let Some(file) = &e.pack else {
+        anyhow::bail!(
+            "{} has no ready-made pack; crawl its site instead: refdesk add {}",
+            e.label(),
+            e.url
+        );
+    };
+    let id = refdesk_core::stable_id("src", &[&e.url]);
+    if !replace && open_db(cfg)?.get_source(&id).is_ok() {
+        anyhow::bail!(
+            "{} is already registered ({id}); pass --replace to overwrite it",
+            e.url
+        );
+    }
+    println!("Downloading {}", file.url);
+    let p = catalog::fetch(file, &e.url, &cfg.storage)?;
+    let docs = p.manifest.documents;
+    Store::open(cfg)?.import(p, Some(&e.label()), replace)?;
+    println!("Imported {} as {id} ({docs} documents)", e.label());
+    if let Some(l) = &e.license {
+        println!("Docs from {}, licensed {} ({})", e.url, l.name, l.url);
+    }
+    Ok(())
+}
+
 fn sync_lock(
     cfg: &Config,
     lock: Option<PathBuf>,
@@ -527,19 +595,33 @@ fn sync_lock(
     only: &[String],
     dry_run: bool,
 ) -> Result<()> {
-    let lock = match lock {
-        Some(l) => l,
-        None => sync::find_lock(&std::env::current_dir()?)?,
+    let paths = match lock {
+        Some(l) => vec![l],
+        None => sync::find_locks(&std::env::current_dir()?)?,
     };
-    let text = std::fs::read_to_string(&lock)
-        .map_err(|e| anyhow::anyhow!("cannot read {}: {e}", lock.display()))?;
-    // Crates named with --only are wanted whether or not they are direct dependencies.
-    let direct_only = !all && only.is_empty();
-    let targets = cargo_lock::crates(&text, only, direct_only)?
-        .iter()
-        .map(sync::Target::from_crate)
-        .collect::<refdesk_core::Result<Vec<_>>>()?;
-    println!("{} crate versions from {}", targets.len(), lock.display());
+    let mut locks = Vec::new();
+    for path in paths {
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| anyhow::anyhow!("cannot read {}: {e}", path.display()))?;
+        println!("Reading {}", path.display());
+        locks.push((path, text));
+    }
+    let sync::Wanted {
+        targets,
+        notes,
+        unknown,
+    } = sync::wanted(&locks, only, all, &catalog::builtin()?)?;
+    for n in notes {
+        println!("note: {n}");
+    }
+    if !unknown.is_empty() {
+        let names: Vec<_> = unknown.into_iter().collect();
+        println!(
+            "Not in the catalog (add their docs with `refdesk add <url>`): {}",
+            names.join(", ")
+        );
+    }
+    println!("{} docs sites for this project", targets.len());
     if dry_run {
         return Ok(sync::dry_run(cfg, targets)?);
     }
@@ -551,7 +633,7 @@ fn sync_lock(
     // Same exit codes as `index`: 1 = error, 2 = committed but incomplete.
     if s.failed > 0 {
         anyhow::bail!(
-            "{} crates could not be indexed; run `refdesk sync` again to retry them",
+            "{} sites could not be indexed; run `refdesk sync` again to retry them",
             s.failed
         );
     }

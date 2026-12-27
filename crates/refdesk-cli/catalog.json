@@ -1,0 +1,325 @@
+[
+  {
+    "name": "tokio",
+    "packages": [
+      "cargo:tokio"
+    ],
+    "version": "1.55.0",
+    "url": "https://docs.rs/tokio/1.55.0/tokio/index.html",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/tokio-rs/tokio/blob/master/LICENSE"
+    }
+  },
+  {
+    "name": "serde",
+    "packages": [
+      "cargo:serde"
+    ],
+    "version": "1.0.230",
+    "url": "https://docs.rs/serde/1.0.230/serde/index.html",
+    "license": {
+      "name": "MIT OR Apache-2.0",
+      "url": "https://github.com/serde-rs/serde/blob/master/LICENSE-MIT"
+    }
+  },
+  {
+    "name": "anyhow",
+    "packages": [
+      "cargo:anyhow"
+    ],
+    "version": "1.0.105",
+    "url": "https://docs.rs/anyhow/1.0.105/anyhow/index.html",
+    "license": {
+      "name": "MIT OR Apache-2.0",
+      "url": "https://github.com/dtolnay/anyhow/blob/master/LICENSE-MIT"
+    }
+  },
+  {
+    "name": "react",
+    "packages": [
+      "npm:react",
+      "npm:react-dom"
+    ],
+    "url": "https://react.dev/reference",
+    "license": {
+      "name": "CC-BY-4.0",
+      "url": "https://github.com/reactjs/react.dev/blob/main/LICENSE-DOCS.md"
+    }
+  },
+  {
+    "name": "nextjs",
+    "packages": [
+      "npm:next"
+    ],
+    "url": "https://nextjs.org/docs",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/vercel/next.js/blob/canary/license.md"
+    }
+  },
+  {
+    "name": "vue",
+    "packages": [
+      "npm:vue"
+    ],
+    "url": "https://vuejs.org/",
+    "license": {
+      "name": "CC-BY-4.0",
+      "url": "https://github.com/vuejs/docs/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "svelte",
+    "packages": [
+      "npm:svelte"
+    ],
+    "url": "https://svelte.dev/docs/svelte",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/sveltejs/svelte/blob/main/LICENSE.md"
+    }
+  },
+  {
+    "name": "express",
+    "packages": [
+      "npm:express"
+    ],
+    "version": "5",
+    "url": "https://expressjs.com/en/5x",
+    "license": {
+      "name": "CC-BY-4.0",
+      "url": "https://github.com/expressjs/expressjs.com/blob/main/LICENSE.md"
+    }
+  },
+  {
+    "name": "typescript",
+    "packages": [
+      "npm:typescript"
+    ],
+    "url": "https://www.typescriptlang.org/docs/handbook",
+    "license": {
+      "name": "CC-BY-4.0",
+      "url": "https://github.com/microsoft/TypeScript-Website/blob/v2/LICENSE"
+    }
+  },
+  {
+    "name": "tailwindcss",
+    "packages": [
+      "npm:tailwindcss"
+    ],
+    "url": "https://tailwindcss.com/docs"
+  },
+  {
+    "name": "vite",
+    "packages": [
+      "npm:vite"
+    ],
+    "url": "https://vite.dev/",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/vitejs/vite/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "vitest",
+    "packages": [
+      "npm:vitest"
+    ],
+    "url": "https://vitest.dev/",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/vitest-dev/vitest/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "zod",
+    "packages": [
+      "npm:zod"
+    ],
+    "url": "https://zod.dev/",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/colinhacks/zod/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "eslint",
+    "packages": [
+      "npm:eslint"
+    ],
+    "url": "https://eslint.org/docs/latest",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/eslint/eslint/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "prettier",
+    "packages": [
+      "npm:prettier"
+    ],
+    "url": "https://prettier.io/docs",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/prettier/prettier/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "fastify",
+    "packages": [
+      "npm:fastify"
+    ],
+    "url": "https://fastify.dev/docs/latest",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/fastify/fastify/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "playwright",
+    "packages": [
+      "npm:playwright",
+      "npm:@playwright/test"
+    ],
+    "url": "https://playwright.dev/docs",
+    "license": {
+      "name": "Apache-2.0",
+      "url": "https://github.com/microsoft/playwright/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "hono",
+    "packages": [
+      "npm:hono"
+    ],
+    "url": "https://hono.dev/docs",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/honojs/website/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "requests",
+    "packages": [
+      "pypi:requests"
+    ],
+    "url": "https://requests.readthedocs.io/en/latest",
+    "license": {
+      "name": "Apache-2.0",
+      "url": "https://github.com/psf/requests/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "fastapi",
+    "packages": [
+      "pypi:fastapi"
+    ],
+    "url": "https://fastapi.tiangolo.com/tutorial",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/fastapi/fastapi/blob/master/LICENSE"
+    }
+  },
+  {
+    "name": "pydantic",
+    "packages": [
+      "pypi:pydantic"
+    ],
+    "url": "https://pydantic.dev/docs/validation/latest",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/pydantic/pydantic/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "django",
+    "packages": [
+      "pypi:django"
+    ],
+    "version": "6.0",
+    "url": "https://docs.djangoproject.com/en/6.0",
+    "license": {
+      "name": "BSD-3-Clause",
+      "url": "https://github.com/django/django/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "django",
+    "packages": [
+      "pypi:django"
+    ],
+    "version": "5.2",
+    "url": "https://docs.djangoproject.com/en/5.2",
+    "license": {
+      "name": "BSD-3-Clause",
+      "url": "https://github.com/django/django/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "flask",
+    "packages": [
+      "pypi:flask"
+    ],
+    "url": "https://flask.palletsprojects.com/en/stable",
+    "license": {
+      "name": "BSD-3-Clause",
+      "url": "https://github.com/pallets/flask/blob/main/LICENSE.txt"
+    }
+  },
+  {
+    "name": "click",
+    "packages": [
+      "pypi:click"
+    ],
+    "url": "https://click.palletsprojects.com/en/stable",
+    "license": {
+      "name": "BSD-3-Clause",
+      "url": "https://github.com/pallets/click/blob/main/LICENSE.txt"
+    }
+  },
+  {
+    "name": "numpy",
+    "packages": [
+      "pypi:numpy"
+    ],
+    "url": "https://numpy.org/doc/stable",
+    "license": {
+      "name": "BSD-3-Clause",
+      "url": "https://github.com/numpy/numpy/blob/main/LICENSE.txt"
+    }
+  },
+  {
+    "name": "pandas",
+    "packages": [
+      "pypi:pandas"
+    ],
+    "url": "https://pandas.pydata.org/docs",
+    "license": {
+      "name": "BSD-3-Clause",
+      "url": "https://github.com/pandas-dev/pandas/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "pytest",
+    "packages": [
+      "pypi:pytest"
+    ],
+    "url": "https://docs.pytest.org/en/stable",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/pytest-dev/pytest/blob/main/LICENSE"
+    }
+  },
+  {
+    "name": "httpx",
+    "packages": [
+      "pypi:httpx"
+    ],
+    "url": "https://www.python-httpx.org/",
+    "license": {
+      "name": "BSD-3-Clause",
+      "url": "https://github.com/encode/httpx/blob/master/LICENSE.md"
+    }
+  }
+]

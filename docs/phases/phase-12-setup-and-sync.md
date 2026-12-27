@@ -12,7 +12,7 @@ This phase is six features in five parts. **Each part is its own branch, review,
 | Part | Feature | Release | Effort | Status |
 |---|---|---|---|---|
 | A | `refdesk setup`, and `refdesk sync` for `Cargo.lock` | v0.5.0 | medium | 🟨 |
-| B | Ready-made packs (`refdesk pack get`), and `sync` for npm and Python | v0.6.0 | large | ⬜ |
+| B | Ready-made packs (`refdesk pack get`), and `sync` for npm and Python | v0.6.0 | large | 🟨 |
 | C | `llms.txt` and Markdown pages | v0.7.0 | small to medium | ⬜ |
 | D | Local folders and Git repositories | v0.8.0 | medium | ⬜ |
 | E | Local semantic search | v0.9.0 | large | ⬜ |
@@ -125,18 +125,18 @@ A Rust project goes from a fresh install to searchable docs in two commands: `re
 ### Tasks
 
 - [x] Decide with the user (2026-12-21): the pack repository is `refdesk-packs`, and the catalog is built into RefDesk with pinned hashes instead of being signed.
-- [ ] Catalog format, parsed strictly. A test parses the built-in catalog, so a bad entry fails CI.
-- [ ] `refdesk pack search <text>` and `refdesk pack get <name>[@version]`. Reuse the updater's GitHub download code, enforce `pack_max_bytes` while downloading, and import only after the hash matches.
-- [ ] `sync` prefers an exact-version pack from the catalog over crawling docs.rs.
-- [ ] `sync` for `package-lock.json` and `uv.lock`. `ponytail:` other lockfiles (pnpm, yarn, Poetry) when someone asks.
-- [ ] A script that crawls, exports and hashes packs, and prints their catalog entries.
+- [x] Catalog format, parsed strictly. A test parses the built-in catalog, so a bad entry fails CI.
+- [x] `refdesk pack search <text>` and `refdesk pack get <name>[@version]`. Reuse the updater's GitHub download code, enforce `pack_max_bytes` while downloading, and import only after the hash matches.
+- [x] `sync` prefers an exact-version pack from the catalog over crawling docs.rs.
+- [x] `sync` for `package-lock.json` and `uv.lock`. `ponytail:` other lockfiles (pnpm, yarn, Poetry) when someone asks.
+- [x] A script that crawls, exports and hashes packs, and prints their catalog entries.
 - [ ] First catalog: about 20 popular, clearly licensed projects.
 
 ### Done when
 
-- [ ] A wrong hash, wrong size, oversized or cut-off download is refused, and nothing reaches the index. One test each.
-- [ ] `pack get` from a local test server makes the docs searchable with no crawl request.
-- [ ] Fixture lockfiles for npm and Python give the expected matches and the expected "not in the catalog" list.
+- [x] A wrong hash, wrong size, oversized or cut-off download is refused, and nothing reaches the index. One test each.
+- [x] `pack get` from a local test server makes the docs searchable with no crawl request.
+- [x] Fixture lockfiles for npm and Python give the expected matches and the expected "not in the catalog" list.
 - [ ] Manual check: `pack get` for a real pack on Windows and Linux.
 
 ---

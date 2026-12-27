@@ -1140,7 +1140,7 @@ The server opens the index read-only and exposes the five MCP tools.
 refdesk sync [--lock <path>] [--all | --only <crates>] [--dry-run]
 ```
 
-Indexes the docs.rs pages for the crates in `Cargo.lock` that aren't indexed yet, direct dependencies by default. It holds the writer lock for the whole run, and each crate is a normal `index` operation (§12.3). It never removes a source, and leaves partially indexed ones to `refresh`.
+Indexes the docs for the packages in `Cargo.lock`, `package-lock.json` and `uv.lock` that aren't indexed yet, direct dependencies by default. Crates use docs.rs; npm and Python packages use the built-in catalog (§12.11), and unknown ones are listed. It holds the writer lock for the whole run. Each site is a normal `index` operation (§12.3), or a pack import when the catalog has a pack; a pack that fails its checks is not imported, and the site is crawled. It never removes a source, and leaves partially indexed ones to `refresh`.
 
 ## 12.10 Connect AI Clients
 
@@ -1149,6 +1149,15 @@ refdesk setup [--client <clients>] [--yes]
 ```
 
 Registers `refdesk serve` with the AI clients it finds and adds a rule telling the agent when to use it. Without `--yes` it only lists the changes. It never replaces an existing entry, and refuses configuration files it can't parse.
+
+## 12.11 Ready-Made Packs
+
+```bash
+refdesk pack search <text>
+refdesk pack get <name>[@version] [--replace]
+```
+
+The catalog is compiled into the binary. An entry names its packages, docs version, URL and license, and may point to a pack in the `refdesk-packs` repository with its size and SHA-256. `pack get` refuses a pack over `storage.pack_max_bytes`, checks the size and hash, runs every `pack import` check and confirms the pack holds the catalog's URL. Only then does it take the writer lock and import. Docs without a clear license have no pack.
 
 ---
 
