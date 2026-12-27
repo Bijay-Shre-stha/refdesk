@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="362" viewBox="0 0 960 362" role="img" aria-labelledby="t d">
+<title id="t">Repeated pages RefDesk leaves out of the index</title>
+<desc id="d">Pages crawled per site. ESLint: 410 of 416 kept, 6 copies; Zod: 24 of 389 kept, 365 copies; pytest: 283 of 284 kept, 1 copy; Vue: 110 of 203 kept, 93 copies; Prettier: 39 of 49 kept, 10 copies.</desc>
+<style>
+  svg { --surface:#ffffff; --text-1:#191919; --text-2:#666666; --s1:#257de0; --s2:#f47230; }
+  @media (prefers-color-scheme: dark) {
+    svg { --surface:#191919; --text-1:#efefef; --text-2:#9c9c9c; --s1:#338ced; --s2:#e76624; }
+  }
+  text { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: var(--text-1); font-size: 13px; }
+  .bg { fill: var(--surface); } .s1 { fill: var(--s1); } .s2 { fill: var(--s2); }
+  .h1 { font-size: 22px; font-weight: 700; } .sub { font-size: 14px; fill: var(--text-2); }
+  .note { font-size: 12px; fill: var(--text-2); } .val { font-weight: 600; }
+</style>
+<rect class="bg" width="960" height="362" rx="12"/>
+<text class="h1" x="32" y="50">Each page is indexed once</text>
+<text class="sub" x="32" y="74">Pages crawled per site. Copies are the same text at another URL, such as /a, /a.html and /a?id=heading.</text>
+<rect class="s1" x="32" y="88" width="12" height="12" rx="3"/><text x="50" y="99">Kept</text>
+<rect class="s2" x="102" y="88" width="12" height="12" rx="3"/><text x="120" y="99">Copies left out</text>
+<text x="32" y="137">ESLint</text>
+<path class="s1" d="M132.0,122 H699.7 q0,0 0,0 v20 q0,0 -0,0 H132.0 Z"/>
+<path class="s2" d="M701.7,122 H704.8 q3.1538461538461533,0 3.1538461538461533,3.1538461538461533 v13.692307692307693 q0,3.1538461538461533 -3.1538461538461533,3.1538461538461533 H701.7 Z"/>
+<text class="val" x="716.0" y="137">410 of 416 kept, 6 copies</text>
+<text x="32" y="177">Zod</text>
+<path class="s1" d="M132.0,162 H165.2 q0,0 0,0 v20 q0,0 -0,0 H132.0 Z"/>
+<path class="s2" d="M167.2,162 H666.6 q4,0 4,4 v12 q0,4 -4,4 H167.2 Z"/>
+<text class="val" x="678.6" y="177">24 of 389 kept, 365 copies</text>
+<text x="32" y="217">pytest</text>
+<path class="s1" d="M132.0,202 H523.8 q0,0 0,0 v20 q0,0 -0,0 H132.0 Z"/>
+<path class="s2" d="M525.8,202 H526.8 q1.0,0 1.0,1.0 v18.0 q0,1.0 -1.0,1.0 H525.8 Z"/>
+<text class="val" x="535.8" y="217">283 of 284 kept, 1 copy</text>
+<text x="32" y="257">Vue</text>
+<path class="s1" d="M132.0,242 H284.3 q0,0 0,0 v20 q0,0 -0,0 H132.0 Z"/>
+<path class="s2" d="M286.3,242 H409.1 q4,0 4,4 v12 q0,4 -4,4 H286.3 Z"/>
+<text class="val" x="421.1" y="257">110 of 203 kept, 93 copies</text>
+<text x="32" y="297">Prettier</text>
+<path class="s1" d="M132.0,282 H186.0 q0,0 0,0 v20 q0,0 -0,0 H132.0 Z"/>
+<path class="s2" d="M188.0,282 H195.8 q4,0 4,4 v12 q0,4 -4,4 H188.0 Z"/>
+<text class="val" x="207.8" y="297">39 of 49 kept, 10 copies</text>
+<text class="note" x="32" y="342">One crawl of each site on 2026-12-27. Sites chosen because they had copies; most of the others we packed had none.</text>
+</svg>

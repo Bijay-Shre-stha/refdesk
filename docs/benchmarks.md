@@ -109,3 +109,17 @@ Notes:
 - Sizes are decimal megabytes (1 MB = 10^6 bytes) of the files themselves, not disk blocks: the RefDesk data directory is 10,238,048 bytes (from the re-run below; the first run's directory measured the same 9.8 MiB), the docs-mcp-server store 8,884,260 bytes and its `node_modules` 478,396,361 bytes.
 - Re-run on the same laptop later that day, with a fresh RefDesk index (113 pages, 2,029 chunks, 30 s to index): RefDesk cold start 19–25 ms, idle 8 MiB, peak 15 MiB, p50 0.9–1.2 ms, p95 1.5–2.9 ms; docs-mcp-server cold start 4,052 ms, idle 343 MiB, peak 364 MiB, p50 13.2 ms, p95 19.4 ms. Both servers were faster than in the recorded run, and every RefDesk lead held; the table keeps the first run.
 - docs-mcp-server's index is slightly smaller. RefDesk stores both the full document text (SQLite) and a search index (Tantivy).
+
+## Repeated pages
+
+Many sites serve one page at several URLs. RefDesk indexes identical text once, under the shortest URL. These counts come from one crawl of each site on 2026-12-27, made while building the ready-made packs:
+
+| Site | Pages crawled | Pages kept |
+|---|---|---|
+| ESLint | 416 | 410 |
+| Zod | 389 | 24 |
+| pytest | 284 | 283 |
+| Vue | 203 | 110 |
+| Prettier | 49 | 39 |
+
+Zod is the extreme case: its sitemap lists every heading as its own page (`/api?id=...`), so without this its index held 16,809 chunks, of which 408 were distinct. These sites were picked because they had copies. Most of the other sites we packed had none.

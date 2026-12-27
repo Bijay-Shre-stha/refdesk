@@ -10,8 +10,13 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `refdesk sync` also reads `package-lock.json` and `uv.lock`. npm and Python packages are looked up in a built-in catalog of documentation sites; the ones it doesn't know are listed.
 - `refdesk pack search` and `refdesk pack get`: find and import ready-made packs, with the size and SHA-256 of each pack built into RefDesk. `sync` uses a pack instead of crawling when there is one.
 
+### Fixed
+
+- A source URL ending in a version, such as `https://docs.djangoproject.com/en/6.0`, was taken for a file, so every other version was crawled too. It now covers only that version; `refdesk refresh` cleans up existing sources.
+
 ### Changed
 
+- Pages with identical text, such as `/a`, `/a.html` and `/a?id=heading`, are indexed once, under the shortest URL, so copies no longer crowd out other results. `refdesk refresh` cleans up existing sources.
 - `refdesk sync` without `--lock` reads every supported lockfile in the nearest directory that has one, not only `Cargo.lock`.
 
 ## [0.5.1] - 2026-12-21

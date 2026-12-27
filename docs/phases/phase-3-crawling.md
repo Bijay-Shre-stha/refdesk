@@ -28,7 +28,7 @@
 ## Scope policy (resolves the §14.3 gap)
 
 - A source's scope is the base URL's **exact host and port** plus its **path prefix**. `https://docs.rs/tokio` covers `/tokio` and `/tokio/...`, never `/tokio-util` or any other docs.rs path.
-- When the last path segment looks like a file (`/docs/index.html`), the prefix is its directory (`/docs`).
+- When the last path segment looks like a file (`/docs/index.html`), the prefix is its directory (`/docs`). A version (`/en/6.0`, `/5.x`) or a path with a trailing slash is a directory itself.
 - http and https share a scope, so an `http → https` upgrade redirect stays in scope.
 - **Subdomains are out of scope.** `sub.docs.rs` is a different source. Register it separately if you want it.
 - robots.txt and sitemaps may live anywhere on the same host. Sitemap entries and links outside the prefix are dropped.
