@@ -52,7 +52,7 @@
     "packages": [
       "npm:next"
     ],
-    "url": "https://nextjs.org/docs",
+    "url": "https://nextjs.org/docs/app",
     "license": {
       "name": "MIT",
       "url": "https://github.com/vercel/next.js/blob/canary/license.md"
@@ -238,7 +238,7 @@
       "pypi:django"
     ],
     "version": "6.0",
-    "url": "https://docs.djangoproject.com/en/6.0",
+    "url": "https://docs.djangoproject.com/en/6.0/",
     "license": {
       "name": "BSD-3-Clause",
       "url": "https://github.com/django/django/blob/main/LICENSE"
@@ -250,7 +250,7 @@
       "pypi:django"
     ],
     "version": "5.2",
-    "url": "https://docs.djangoproject.com/en/5.2",
+    "url": "https://docs.djangoproject.com/en/5.2/",
     "license": {
       "name": "BSD-3-Clause",
       "url": "https://github.com/django/django/blob/main/LICENSE"
@@ -294,7 +294,7 @@
     "packages": [
       "pypi:pandas"
     ],
-    "url": "https://pandas.pydata.org/docs",
+    "url": "https://pandas.pydata.org/docs/reference/index.html",
     "license": {
       "name": "BSD-3-Clause",
       "url": "https://github.com/pandas-dev/pandas/blob/main/LICENSE"

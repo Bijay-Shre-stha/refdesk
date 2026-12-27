@@ -184,6 +184,7 @@ impl Store {
             "Chunking completed"
         );
 
+        let duplicates = drop_duplicates(&mut pages);
         let existing = self.db.document_hashes(source_id)?;
         // Hitting `max_pages` means some pages were never seen: not a clean crawl (§12.4).
         let clean = stats.status() == CrawlStatus::Completed
@@ -191,7 +192,11 @@ impl Store {
         let seen: HashSet<&str> = pages.iter().map(|(d, _)| d.id.as_str()).collect();
         let mut deletes: Vec<String> = existing
             .keys()
-            .filter(|id| !seen.contains(id.as_str()) && (clean || gone.contains(*id)))
+            .filter(|id| {
+                // A duplicate's text stays, under its twin's URL, so it may go after any crawl.
+                !seen.contains(id.as_str())
+                    && (clean || gone.contains(*id) || duplicates.contains(*id))
+            })
             .cloned()
             .collect();
         deletes.sort();
@@ -467,6 +472,24 @@ pub fn entry(schema: &Schema, url: &str, title: &str, c: &DocumentChunk) -> Tant
     d
 }
 
+/// Sites serve one page at several URLs (`/a`, `/a.html`, `/a?id=heading`), and the copies crowd
+/// everything else out of the results. Keep identical text once, under its shortest URL, and
+/// return the IDs of the rest.
+fn drop_duplicates(pages: &mut Vec<(Document, Vec<DocumentChunk>)>) -> HashSet<String> {
+    // Sorted, so the choice doesn't depend on the order pages arrived in.
+    // https wins over a shorter http URL.
+    pages.sort_by_cached_key(|(d, _)| (d.url.starts_with("http://"), d.url.len(), d.url.clone()));
+    let (mut kept, mut dropped) = (HashSet::new(), HashSet::new());
+    pages.retain(|(d, _)| {
+        let first = kept.insert(d.content_hash.clone());
+        if !first {
+            dropped.insert(d.id.clone());
+        }
+        first
+    });
+    dropped
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -621,6 +644,51 @@ mod tests {
         assert_consistent(&store);
         assert!(rows_contain(&store, &src, "bravo"));
         assert!(!rows_contain(&store, &src, "alphab"));
+    }
+
+    #[test]
+    fn the_https_copy_of_a_page_wins() {
+        let doc = |url: &str| {
+            let page = FetchedPage {
+                url: Url::parse(url).unwrap(),
+                html: page("a", "alpha", ""),
+                depth: 0,
+            };
+            build_document("src", &page, &Config::default().chunking)
+        };
+        let mut pages = vec![doc("http://a.test/x"), doc("https://a.test/x")];
+        assert_eq!(drop_duplicates(&mut pages).len(), 1);
+        assert_eq!(pages[0].0.url, "https://a.test/x");
+    }
+
+    #[test]
+    fn identical_pages_are_indexed_once_under_the_shortest_url() {
+        let (_dir, cfg, site, id) = setup();
+        let urls = |store: &Store| -> BTreeSet<String> {
+            let rows = store.db.index_rows(None).unwrap();
+            rows.into_iter()
+                .map(|r| r.url.replace(&site.base, "/"))
+                .collect()
+        };
+        let store = Store::open(&cfg).unwrap();
+        // While `/a` is down, its copy is the only one there is.
+        let links = r#"<a href="/a.html">1</a> <a href="/a?id=x">2</a> <a href="/a">3</a>"#;
+        site.set("/", 200, page("Home", "welcome", links));
+        site.set("/a.html", 200, page("a", "alphaa", ""));
+        site.set("/a?id=x", 200, page("a", "alphaa", ""));
+        site.set("/a", 500, String::new());
+        store.sync(&cfg, &id, Mode::Index, LOCAL).unwrap();
+        assert_eq!(urls(&store), ["/", "/a.html"].map(String::from).into());
+
+        // `/a` is back. The copy goes even though this crawl is partial.
+        site.set("/a", 200, page("a", "alphaa", ""));
+        let more = format!(r#"{links} <a href="/down">4</a>"#);
+        site.set("/", 200, page("Home", "welcome", &more));
+        site.set("/down", 500, String::new());
+        let r = store.sync(&cfg, &id, Mode::Refresh, LOCAL).unwrap();
+        assert_eq!(r.status, SourceStatus::PartiallyIndexed);
+        assert_eq!(urls(&store), ["/", "/a"].map(String::from).into());
+        assert_consistent(&store);
     }
 
     #[test]

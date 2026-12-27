@@ -52,12 +52,13 @@ pub struct Scope {
 
 impl Scope {
     /// `base` should already be normalized. A last segment that looks like a file
-    /// (`/docs/index.html`) scopes to its directory (`/docs`).
+    /// (`/docs/index.html`) scopes to its directory (`/docs`). A version (`/en/6.0`, `/5.x`)
+    /// or anything with a trailing slash is a directory itself.
     pub fn new(base: &Url) -> Self {
-        let path = base.path().trim_end_matches('/');
+        let path = base.path();
         let prefix = match path.rsplit_once('/') {
-            Some((dir, last)) if last.contains('.') => dir,
-            _ => path,
+            Some((dir, last)) if is_file(last) => dir,
+            _ => path.trim_end_matches('/'),
         };
         Self {
             host: base.host_str().unwrap_or_default().to_string(),
@@ -83,6 +84,14 @@ impl Scope {
                 || p.strip_prefix(&self.prefix)
                     .is_some_and(|r| r.starts_with('/')))
     }
+}
+
+/// `index.html`, but not `6.0`, `v1.2.3` or `5.x`: a file extension is two or more characters
+/// and starts with a letter.
+fn is_file(segment: &str) -> bool {
+    segment
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.len() > 1 && ext.starts_with(|c: char| c.is_ascii_alphabetic()))
 }
 
 /// Parsed sitemap: page URLs (`<urlset>`) and nested sitemaps (`<sitemapindex>`), as raw strings.
@@ -227,6 +236,16 @@ mod tests {
         assert!(root.contains(&Url::parse("https://a.test/anything").unwrap()));
         let file = Scope::new(&normalize(None, "https://a.test/docs/index.html").unwrap());
         assert!(file.contains(&Url::parse("https://a.test/docs/other").unwrap()));
+        for dir in ["6.0", "6.0/", "v1.2.3", "5.x", "node.js/"] {
+            let base = format!("https://a.test/en/{dir}");
+            let s = Scope::new(&normalize(None, &base).unwrap());
+            let page = format!("{}/ref", base.trim_end_matches('/'));
+            assert!(s.contains(&Url::parse(&page).unwrap()), "{dir}");
+            assert!(
+                !s.contains(&Url::parse("https://a.test/en/4.2/ref").unwrap()),
+                "{dir}"
+            );
+        }
     }
 
     #[test]
