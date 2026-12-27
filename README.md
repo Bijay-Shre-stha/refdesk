@@ -35,7 +35,8 @@ AI coding assistants guess when they don't have the docs for the library version
 
 ## Features
 
-- **Match your project:** `refdesk sync` indexes the docs.rs pages for the dependency versions in `Cargo.lock`.
+- **Match your project:** `refdesk sync` indexes the docs for the dependencies in `Cargo.lock`, `package-lock.json` and `uv.lock`.
+- **Skip the crawl:** `refdesk pack get react` downloads ready-made docs. There are 28 packs so far; `refdesk pack search` finds them.
 - **Connect your AI clients** with `refdesk setup`: Claude Code, Codex, VS Code and Cursor.
 - **Share an index offline** as a single pack file (`refdesk pack export` and `pack import`).
 - **Crawl documentation sites** through sitemaps and in-scope links, with robots.txt support and page, depth, size and timeout limits.
@@ -281,8 +282,9 @@ Shipped in v0.2.0: **shareable offline packs** (`refdesk pack export` / `pack im
 Shipped in v0.3.0: **self-update** (`refdesk update`, checked against `SHA256SUMS.txt`).
 Shipped in v0.4.0: **Rust docs desk** (`refdesk add --cargo-lock`, rustdoc pages titled by item path).
 Shipped in v0.5.0: **setup and sync** (`refdesk setup`, `refdesk sync`).
+Shipped in v0.6.0: **ready-made packs** (`refdesk pack get`), and `sync` for npm and Python.
 
-Next ([phase 12](docs/phases/phase-12-setup-and-sync.md)): ready-made doc packs, `llms.txt` and Markdown pages, local folders and Git repositories, local semantic search.
+Next ([phase 12](docs/phases/phase-12-setup-and-sync.md)): `llms.txt` and Markdown pages, local folders and Git repositories, local semantic search.
 
 ## Contributing
 
