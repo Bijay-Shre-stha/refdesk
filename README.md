@@ -128,8 +128,8 @@ Other commands print a one-line notice on stderr, at most once a day, when a new
 | Command | What it does |
 |---|---|
 | `refdesk add <url> [--name <name>]` | Register a source; prints its id |
-| `refdesk add --cargo-lock Cargo.lock [--only a,b] [--direct-only] [--yes]` | List (or with `--yes`, register) one docs.rs source per crates.io package version, named `<crate>@<version>` (see [Rust crates](#rust-crates)) |
-| `refdesk sync [--lock <path>] [--all \| --only a,b] [--dry-run]` | Index the docs for this project's dependencies that aren't indexed yet (see [Rust crates](#rust-crates)) |
+| `refdesk add --cargo-lock Cargo.lock [--only a,b] [--direct-only] [--yes]` | List (or with `--yes`, register) one docs.rs source per crates.io package version, named `<crate>@<version>` (see [Project dependencies](#project-dependencies)) |
+| `refdesk sync [--lock <path>] [--all \| --only a,b] [--dry-run]` | Index the docs for this project's Rust, npm and Python dependencies that aren't indexed yet (see [Project dependencies](#project-dependencies)) |
 | `refdesk setup [--client claude,codex,vscode,cursor] [--yes]` | Connect AI clients to the MCP server (see [MCP integration](#mcp-integration)) |
 | `refdesk sources` | List sources with id, status and last index time |
 | `refdesk index <source-id>` | First crawl and index |
@@ -142,6 +142,8 @@ Other commands print a one-line notice on stderr, at most once a day, when a new
 | `refdesk serve` | Start the read-only MCP server (stdio) |
 | `refdesk update [--check]` | Update to the latest release (see [Updating](#updating)) |
 | `refdesk doctor [--repair]` | Check storage; `--repair` rebuilds the index from SQLite |
+| `refdesk pack search <text>` | Find documentation in the built-in catalog |
+| `refdesk pack get <name>[@version] [--replace]` | Download a ready-made pack and import it, with no crawl. Its size and SHA-256 are built into RefDesk, so a changed file is refused |
 | `refdesk pack export <source-id> [-o file.rdpack]` | Write one source to a portable, checksummed pack |
 | `refdesk pack import <file> [--as <name>] [--replace]` | Load a pack on another machine, with no network access. The checksum catches damage, not forgery: import only packs you trust |
 
@@ -149,17 +151,21 @@ Global flags: `--data-dir <path>` (default `~/.refdesk`), and `--json` for `sear
 
 A refresh that can't reach some pages keeps them; it doesn't delete documents just because they weren't rediscovered.
 
-### Rust crates
+### Project dependencies
 
-Index the docs.rs pages for the exact crate versions your project builds against:
+Index the docs for what your project depends on, from the `Cargo.lock`, `package-lock.json` and `uv.lock` in this directory or its nearest parent that has one:
 
 ```bash
-refdesk sync                      # direct dependencies, from Cargo.lock here or in a parent directory
-refdesk sync --only serde,tokio   # just these crates
+refdesk sync                      # direct dependencies
+refdesk sync --only serde,react   # just these packages
 refdesk sync --all                # indirect dependencies too
 ```
 
-`sync` skips versions that are already indexed, so run it again after `Cargo.lock` changes or if it was interrupted. One crate failing doesn't stop the others. It holds the writer lock until it finishes; the MCP server keeps answering meanwhile. It exits with 1 if a crate failed, and with 2 if only some pages did. A crate whose library name differs from its package name, or that has no docs on docs.rs, fails each time; use `--only` to leave it out, or `refdesk add` with the right URL.
+- **Rust:** the docs.rs pages for the exact crate version.
+- **npm and Python:** packages in RefDesk's built-in catalog. `sync` lists the ones it doesn't know, for you to add with `refdesk add <url>`. Most of these sites document only the latest version, so `sync` says so when that may not be what you have installed.
+- **Ready-made packs:** used instead of a crawl when the catalog has one. If a pack can't be downloaded or fails its checks, `sync` crawls the site.
+
+`sync` skips docs that are already indexed, so run it again after a lockfile changes or if it was interrupted. One site failing doesn't stop the others. It holds the writer lock until it finishes; the MCP server keeps answering meanwhile. It exits with 1 if a site failed, and with 2 if only some pages did. A crate whose library name differs from its package name, or that has no docs on docs.rs, fails each time; use `--only` to leave it out, or `refdesk add` with the right URL.
 
 To choose sources one at a time instead:
 

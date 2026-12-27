@@ -373,7 +373,7 @@ fn check_line(line: &[u8], n: usize, limits: &Storage) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn sha256_hex(bytes: &[u8]) -> String {
+pub fn sha256_hex(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))

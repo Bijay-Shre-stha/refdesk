@@ -7,6 +7,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Added
 
 - All five MCP tools declare the read-only, destructive, idempotent and open-world hints, so clients can see that they only read local data.
+- `refdesk sync` also reads `package-lock.json` and `uv.lock`. npm and Python packages are looked up in a built-in catalog of documentation sites; the ones it doesn't know are listed.
+- `refdesk pack search` and `refdesk pack get`: find and import ready-made packs, with the size and SHA-256 of each pack built into RefDesk. `sync` uses a pack instead of crawling when there is one.
+
+### Changed
+
+- `refdesk sync` without `--lock` reads every supported lockfile in the nearest directory that has one, not only `Cargo.lock`.
 
 ## [0.5.1] - 2026-12-21
 
