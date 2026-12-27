@@ -172,7 +172,7 @@ refdesk sync --all                # indirect dependencies too
 - **npm and Python:** packages in RefDesk's built-in catalog. `sync` lists the ones it doesn't know, for you to add with `refdesk add <url>`. Most of these sites document only the latest version, so `sync` says so when that may not be what you have installed.
 - **Ready-made packs:** used instead of a crawl when the catalog has one. If a pack can't be downloaded or fails its checks, `sync` crawls the site.
 
-`sync` skips docs that are already indexed, so run it again after a lockfile changes or if it was interrupted. One site failing doesn't stop the others. It holds the writer lock until it finishes; the MCP server keeps answering meanwhile. It exits with 1 if a site failed, and with 2 if only some pages did. A crate whose library name differs from its package name, or that has no docs on docs.rs, fails each time; use `--only` to leave it out, or `refdesk add` with the right URL.
+`sync` skips docs that are already indexed, so run it again after a lockfile changes or if it was interrupted. One site failing doesn't stop the others. It holds the writer lock until it finishes; the MCP server keeps answering meanwhile. It exits with 1 if a site failed, and with 2 if only some pages did. A crate that has no docs on docs.rs fails each time; use `--only` to leave it out.
 
 To choose sources one at a time instead:
 

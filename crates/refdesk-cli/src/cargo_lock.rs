@@ -34,15 +34,19 @@ impl Crate {
 
     /// The crate's rustdoc root. `index.html`, not `/`: rustdoc links back to `index.html`,
     /// so the root is fetched once, and the scope is still the `<lib>/` directory.
-    // ponytail: assumes lib name = crate name with `-` → `_`; a crate with a custom `[lib] name`
-    // gets a 404 root. Read the name from docs.rs's redirect if that shows up in practice.
+    // ponytail: assumes lib name = crate name with `-` → `_`. `sync` corrects a custom
+    // `[lib] name` from the redirect at `docs_root`; `add --cargo-lock` stays offline.
     pub fn docs_url(&self) -> String {
         format!(
-            "https://docs.rs/{}/{}/{}/index.html",
-            self.name,
-            self.version,
+            "{}{}/index.html",
+            self.docs_root(),
             self.name.replace('-', "_")
         )
+    }
+
+    /// The directory of this version on docs.rs. It redirects to the library's own directory.
+    pub fn docs_root(&self) -> String {
+        format!("https://docs.rs/{}/{}/", self.name, self.version)
     }
 }
 

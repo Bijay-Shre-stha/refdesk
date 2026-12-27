@@ -54,20 +54,34 @@ pub async fn crawl(
     policy: NetworkPolicy,
     sink: impl FnMut(CrawlEvent) -> Result<()>,
 ) -> Result<CrawlStats> {
-    let scope = Scope::new(base);
-    let mut c = Crawl {
-        fetcher: Fetcher::new(cfg, scope.clone(), policy)?,
-        cfg,
-        scope,
-        seen: HashSet::new(),
-        frontier: VecDeque::new(),
-        stats: CrawlStats::default(),
-        last_request: None,
-        sink,
-    };
+    let mut c = Crawl::new(cfg, base, policy, sink)?;
     c.run(base).await?;
     c.stats.discovered = c.seen.len() as u64;
     Ok(c.stats)
+}
+
+/// The URL that `url` redirects to, or `url` itself. Guarded like a crawl: robots.txt, the same
+/// host and the address checks on every hop. Blocking, so never call it from async code.
+pub fn resolve(cfg: &Crawler, url: &Url, policy: NetworkPolicy) -> Result<Url> {
+    let failed = |m: String| RefDeskError::CrawlFailed(format!("{url}: {m}"));
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            let mut c = Crawl::new(cfg, url, policy, |_| Ok(()))?;
+            c.load_robots(url).await?;
+            if !c.fetcher.robots().allowed(url) {
+                return Err(failed("disallowed by robots.txt".into()));
+            }
+            c.pace().await;
+            match c.fetcher.get(url, Kind::Html).await {
+                Ok(f) if (200..300).contains(&f.status) => {
+                    normalize(None, f.url.as_str()).map_err(RefDeskError::InvalidUrl)
+                }
+                Ok(f) => Err(failed(format!("HTTP {}", f.status))),
+                Err(e) => Err(failed(e.to_string())),
+            }
+        })
 }
 
 /// docs.rs's sitemaps index every crate on the site (dozens of large files) and never list a
@@ -87,7 +101,21 @@ struct Crawl<'a, F> {
     sink: F,
 }
 
-impl<F: FnMut(CrawlEvent) -> Result<()>> Crawl<'_, F> {
+impl<'a, F: FnMut(CrawlEvent) -> Result<()>> Crawl<'a, F> {
+    fn new(cfg: &'a Crawler, base: &Url, policy: NetworkPolicy, sink: F) -> Result<Self> {
+        let scope = Scope::new(base);
+        Ok(Self {
+            fetcher: Fetcher::new(cfg, scope.clone(), policy)?,
+            cfg,
+            scope,
+            seen: HashSet::new(),
+            frontier: VecDeque::new(),
+            stats: CrawlStats::default(),
+            last_request: None,
+            sink,
+        })
+    }
+
     async fn run(&mut self, base: &Url) -> Result<()> {
         self.load_robots(base).await?;
         if matches!(self.fetcher.robots(), Robots::DisallowAll) {

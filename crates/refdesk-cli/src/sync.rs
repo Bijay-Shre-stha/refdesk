@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use refdesk_core::{
     Config, DocumentationSource, RefDeskError, Result, SourceStatus as Status, stable_id,
 };
-use refdesk_crawler::{NetworkPolicy, validate_source_url};
+use refdesk_crawler::{NetworkPolicy, resolve, validate_source_url};
 use refdesk_indexer::{Mode, Store};
 use refdesk_storage::Db;
 
@@ -23,6 +23,8 @@ pub struct Target {
     pub url: String,
     /// A ready-made pack of this site, used instead of crawling it.
     pub pack: Option<PackFile>,
+    /// For a crate, [`Crate::docs_root`]: `url` is a guess at the library directory in it.
+    pub root: Option<String>,
 }
 
 impl Target {
@@ -34,6 +36,7 @@ impl Target {
             name: c.source_name(),
             pack: pack.and_then(|e| e.pack.clone()),
             url,
+            root: Some(c.docs_root()),
         })
     }
 
@@ -42,6 +45,30 @@ impl Target {
             name: e.label(),
             url: e.url.clone(),
             pack: e.pack.clone(),
+            root: None,
+        }
+    }
+
+    /// The library name if `url` is the top page of a library in this crate's `root`.
+    fn library<'a>(&self, url: &'a str) -> Option<&'a str> {
+        let lib = url.strip_prefix(self.root.as_ref()?)?;
+        let lib = lib.trim_end_matches("index.html").trim_end_matches('/');
+        (!lib.is_empty() && !lib.contains('/')).then_some(lib)
+    }
+
+    /// Replace the guess with the library docs.rs redirects to. On any failure the guess stays,
+    /// and indexing it reports the problem.
+    fn find_library(&mut self, cfg: &Config, policy: NetworkPolicy) {
+        let Some(root) = &self.root else { return };
+        // `resolve` checks the address itself.
+        let Ok(from) = root.parse() else { return };
+        match resolve(&cfg.crawler, &from, policy) {
+            Ok(u) => {
+                if let Some(lib) = self.library(u.as_str()) {
+                    self.url = format!("{root}{lib}/index.html");
+                }
+            }
+            Err(e) => tracing::debug!("{e}"),
         }
     }
 
@@ -154,9 +181,20 @@ pub enum Action {
 pub fn plan(targets: Vec<Target>, sources: &[DocumentationSource]) -> Vec<(Target, Action)> {
     targets
         .into_iter()
-        .map(|t| {
-            let status = sources.iter().find(|s| s.base_url == t.url);
-            let action = match status.map(|s| s.status) {
+        .map(|mut t| {
+            // A crate may be registered under its real library name, beside a failed guess.
+            let known = sources
+                .iter()
+                .filter(|s| s.base_url == t.url || t.library(&s.base_url).is_some())
+                .min_by_key(|s| match s.status {
+                    Status::Indexed => 0,
+                    Status::PartiallyIndexed => 1,
+                    _ => 2,
+                });
+            if let Some(s) = known {
+                t.url.clone_from(&s.base_url);
+            }
+            let action = match known.map(|s| s.status) {
                 None => Action::Register,
                 // `crawling` would be a run that died: we hold, or are about to take, the lock.
                 Some(Status::Pending | Status::Failed | Status::Crawling) => Action::Index,
@@ -205,8 +243,13 @@ pub fn run(cfg: &Config, targets: Vec<Target>, policy: NetworkPolicy) -> Result<
     let store = Store::open(cfg)?;
     let todo = plan(targets, &store.db.list_sources()?);
     let (total, mut sum) = (todo.len(), Summary::default());
-    for (i, (t, action)) in todo.into_iter().enumerate() {
-        let (at, id) = (format!("[{}/{total}] {}", i + 1, t.name), t.id());
+    for (i, (mut t, action)) in todo.into_iter().enumerate() {
+        let at = format!("[{}/{total}] {}", i + 1, t.name);
+        if matches!(action, Action::Register | Action::Index) && t.pack.is_none() {
+            t.find_library(cfg, policy);
+        }
+        let id = t.id();
+        let registered = store.db.get_source(&id).is_ok();
         match action {
             Action::Skip => {
                 println!("{at}: already indexed");
@@ -224,7 +267,7 @@ pub fn run(cfg: &Config, targets: Vec<Target>, policy: NetworkPolicy) -> Result<
             // A pack that can't be used is no loss: nothing was imported, so crawl instead.
             let imported = catalog::fetch(file, &t.url, &cfg.storage).and_then(|p| {
                 let docs = p.manifest.documents;
-                store.import(p, Some(&t.name), action == Action::Index)?;
+                store.import(p, Some(&t.name), registered)?;
                 Ok(docs)
             });
             match imported {
@@ -237,9 +280,10 @@ pub fn run(cfg: &Config, targets: Vec<Target>, policy: NetworkPolicy) -> Result<
             }
         }
         println!("{at}: indexing {}", t.url);
-        let synced = match action {
-            Action::Register => store.db.add_source(&t.name, &t.url).map(|_| ()),
-            _ => Ok(()),
+        let synced = if registered {
+            Ok(())
+        } else {
+            store.db.add_source(&t.name, &t.url).map(|_| ())
         }
         .and_then(|()| store.sync(cfg, &id, Mode::Index, policy));
         match synced {
@@ -292,6 +336,7 @@ mod tests {
             name: name.into(),
             url: format!("{base}/{name}/index.html"),
             pack: None,
+            root: None,
         }
     }
 
@@ -436,6 +481,40 @@ mod tests {
         let nearer = dir.path().join("crates/package-lock.json");
         std::fs::write(&nearer, "").unwrap();
         assert_eq!(find_locks(&deep).unwrap(), [nearer]);
+    }
+
+    #[test]
+    fn a_custom_library_name_is_read_from_the_redirect() {
+        let (_dir, cfg, rt, _site, _) = fixture();
+        let docs = rt.block_on(serve(|path, _| match path {
+            "/md-5/1.0.0/" => Resp::redirect("/md-5/1.0.0/md5/"),
+            "/md-5/1.0.0/md5/" | "/md-5/1.0.0/md5/index.html" => {
+                Resp::html("<main><h1>md5</h1><p>The quokka digest.</p></main>")
+            }
+            _ => Resp::status(404),
+        }));
+        let root = format!("{}/md-5/1.0.0/", docs.base);
+        let crate_ = Target {
+            name: "md-5@1.0.0".into(),
+            url: format!("{root}md_5/index.html"),
+            pack: None,
+            root: Some(root.clone()),
+        };
+        // What an earlier version left behind: the wrong guess, registered and failed.
+        let store = Store::open(&cfg).unwrap();
+        store.db.add_source("md-5@1.0.0", &crate_.url).unwrap();
+        drop(store);
+
+        let first = run(&cfg, vec![crate_.clone()], LOCAL).unwrap();
+        assert_eq!((first.indexed, first.failed), (1, 0));
+        let search = SearchService::open(&cfg).unwrap();
+        let hits = search.search("quokka", None, None).unwrap();
+        assert_eq!(hits.results[0].url, format!("{root}md5/index.html"));
+
+        // The next run knows it by its real name, and asks docs.rs nothing.
+        let before = docs.hits().len();
+        assert_eq!(run(&cfg, vec![crate_], LOCAL).unwrap().skipped, 1);
+        assert_eq!(docs.hits().len(), before);
     }
 
     #[test]
