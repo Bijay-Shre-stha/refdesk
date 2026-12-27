@@ -80,6 +80,12 @@ Against [docs-mcp-server](https://github.com/arabold/docs-mcp-server), the close
 
 See [docs/benchmarks.md](docs/benchmarks.md) for the method, every number and the caveats.
 
+### No repeated pages
+
+Documentation sites often serve one page at several URLs, and the copies crowd other results out of a search. RefDesk indexes identical pages once:
+
+[![Pages kept and copies left out: Zod 24 of 389 pages kept, Vue 110 of 203, Prettier 39 of 49, ESLint 410 of 416, pytest 283 of 284](docs/repeated-pages.svg)](docs/benchmarks.md#repeated-pages)
+
 ## Safe to hand to an agent
 
 Every guarantee below is enforced in code and checked by a test.
