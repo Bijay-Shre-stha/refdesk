@@ -7,6 +7,8 @@
 
 RefDesk indexes documentation on your machine and serves it to Claude Code, Codex, Cursor, VS Code and other MCP clients through a **read-only** server. It works for Rust crates and for most public documentation sites. One native binary: no Docker, Python, Node or cloud account.
 
+**[Website](https://bijay-shre-stha.github.io/refdesk/)** · **[Full docs](https://bijay-shre-stha.github.io/refdesk/docs.html)**
+
 ## Quick start
 
 In a Rust project:
