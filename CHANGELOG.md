@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+
+- `refdesk sync` indexes crates whose library name differs from the package name, such as `md-5`: it reads the name from docs.rs's redirect. A failed source left by an earlier version can be removed with `refdesk remove`.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added

@@ -12,7 +12,7 @@ This phase is six features in five parts. **Each part is its own branch, review,
 | Part | Feature | Release | Effort | Status |
 |---|---|---|---|---|
 | A | `refdesk setup`, and `refdesk sync` for `Cargo.lock` | v0.5.0 | medium | 🟨 |
-| B | Ready-made packs (`refdesk pack get`), and `sync` for npm and Python | v0.6.0 | large | 🟨 |
+| B | Ready-made packs (`refdesk pack get`), and `sync` for npm and Python | v0.6.0 | large | ✅ |
 | C | `llms.txt` and Markdown pages | v0.7.0 | small to medium | ⬜ |
 | D | Local folders and Git repositories | v0.8.0 | medium | ⬜ |
 | E | Local semantic search | v0.9.0 | large | ⬜ |
@@ -137,7 +137,7 @@ A Rust project goes from a fresh install to searchable docs in two commands: `re
 - [x] A wrong hash, wrong size, oversized or cut-off download is refused, and nothing reaches the index. One test each.
 - [x] `pack get` from a local test server makes the docs searchable with no crawl request.
 - [x] Fixture lockfiles for npm and Python give the expected matches and the expected "not in the catalog" list.
-- [ ] Manual check: `pack get` for a real pack on Windows and Linux. (Windows: done 2026-12-27. Linux: the CI step "ready-made pack".)
+- [x] Manual check: `pack get` for a real pack on Windows and Linux. (Windows: done 2026-12-27. Linux: the CI step "ready-made pack".)
 
 ---
 
