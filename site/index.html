@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RefDesk: local docs search for AI coding assistants</title>
+<meta name="description" content="RefDesk indexes documentation on your machine and serves it to Claude Code, Codex, VS Code, Cursor and other MCP clients through a read-only server.">
+<link rel="canonical" href="https://bijay-shre-stha.github.io/refdesk/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RefDesk">
+<meta property="og:title" content="RefDesk: local docs search for AI coding assistants">
+<meta property="og:description" content="Documentation indexed on your machine, served to your AI coding assistant through a read-only MCP server. One native binary.">
+<meta property="og:url" content="https://bijay-shre-stha.github.io/refdesk/">
+<meta name="theme-color" content="#edf1ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1411" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<script src="consent.js"></script>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./" aria-current="page"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="lamp" d="M3 15C3 8 8 5 16 5s13 3 13 10z"/><path class="stem" d="M14.5 15h3v9H23a2 2 0 0 1 2 2v2H7v-2a2 2 0 0 1 2-2h5.5z"/></svg>RefDesk</a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="docs.html">Docs</a></li>
+        <li><a href="docs.html#packs">Packs</a></li>
+        <li><a href="docs.html#cli">Commands</a></li>
+        <li><a href="https://github.com/Bijay-Shre-stha/refdesk">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="wrap" tabindex="-1">
+
+<div class="hero">
+  <div>
+    <h1>Give your AI assistant the docs your project uses.</h1>
+    <p class="lead">RefDesk indexes documentation on your machine and serves it to Claude Code, Codex, VS Code, Cursor and other MCP clients through a read-only server. For Rust, that means the docs.rs pages for the exact versions in your <code>Cargo.lock</code>.</p>
+    <div class="code"><pre>cargo install refdesk</pre></div>
+    <p class="actions"><a class="btn" href="https://github.com/Bijay-Shre-stha/refdesk">View on GitHub</a> <a href="#install">No Rust? Get a prebuilt binary</a></p>
+    <p class="small muted">Version 0.6.0. One native binary for Windows, Linux and macOS: no Docker, Python, Node or cloud account.</p>
+  </div>
+  <figure>
+    <div class="card">
+      <p class="call"><span>tokio@1.55.0</span></p>
+      <p class="title">tokio::<wbr>sync::<wbr>MutexGuard</p>
+      <p>A handle to a held <code>Mutex</code>. The guard can be held across any <code>.await</code> point as it is <code>Send</code>.</p>
+      <p>As long as you have this guard, you have exclusive access to the underlying <code>T</code>.</p>
+      <p class="url">docs.rs/tokio/1.55.0/tokio/sync/struct.MutexGuard.html<br>chunk chk_eed50c2a7aa0c7c4</p>
+    </div>
+    <figcaption>The first result for <code>refdesk search "MutexGuard await"</code>, shortened. It comes from the tokio pack; the text is tokio’s documentation (MIT).</figcaption>
+  </figure>
+</div>
+
+<section class="row" id="quick-start" aria-labelledby="qs">
+  <div>
+    <h2 id="qs">Quick start</h2>
+    <p class="muted">Run these in a project with a <code>Cargo.lock</code>, <code>package-lock.json</code> or <code>uv.lock</code>.</p>
+  </div>
+  <div>
+    <ol class="steps">
+      <li><div><h3>Install</h3>
+        <div class="code"><pre>cargo install refdesk</pre></div></div></li>
+      <li><div><h3>Connect your AI clients</h3>
+        <div class="code"><pre>refdesk setup <span class="f">--yes</span></pre></div>
+        <p class="muted">Finds Claude Code, Codex, VS Code and Cursor. Leave out <code><span class="f">--yes</span></code> to only list the changes.</p></div></li>
+      <li><div><h3>Index your dependencies</h3>
+        <div class="code"><pre>refdesk sync</pre></div>
+        <p class="muted">Indexes the docs for your direct dependencies. A long list can take a while; <code>refdesk sync <span class="f">--dry-run</span></code> shows it first.</p></div></li>
+    </ol>
+    <p>Restart your AI client and ask it about one of your dependencies. For any other site, <a href="docs.html#any-site">add it by URL</a>.</p>
+  </div>
+</section>
+
+<section class="row" aria-labelledby="pk">
+  <div>
+    <h2 id="pk">28 ready&#8209;made packs</h2>
+    <p>Skip the crawl. A pack is a documentation site that is already crawled and split up for search.</p>
+    <div class="code"><pre>refdesk pack get react</pre></div>
+    <p class="muted">The size and SHA-256 of every pack are built into RefDesk, so a changed file is refused. Labels show a version where the docs are pinned to one.</p>
+    <p><a href="docs.html#pack-catalog">Sizes, licenses and sources</a></p>
+  </div>
+  <div>
+    <h3>Rust</h3>
+    <ul class="drawers">
+      <li>tokio<span>1.55.0</span></li>
+      <li>serde<span>1.0.230</span></li>
+      <li>anyhow<span>1.0.105</span></li>
+    </ul>
+    <h3>JavaScript and TypeScript</h3>
+    <ul class="drawers">
+      <li>react</li>
+      <li>nextjs</li>
+      <li>vue</li>
+      <li>svelte</li>
+      <li>express<span>5</span></li>
+      <li>typescript</li>
+      <li>vite</li>
+      <li>vitest</li>
+      <li>zod</li>
+      <li>eslint</li>
+      <li>prettier</li>
+      <li>fastify</li>
+      <li>playwright</li>
+      <li>hono</li>
+    </ul>
+    <h3>Python</h3>
+    <ul class="drawers">
+      <li>requests</li>
+      <li>fastapi</li>
+      <li>pydantic</li>
+      <li>django<span>6.0</span></li>
+      <li>django<span>5.2</span></li>
+      <li>flask</li>
+      <li>click</li>
+      <li>numpy</li>
+      <li>pandas</li>
+      <li>pytest</li>
+      <li>httpx</li>
+    </ul>
+    <p class="small muted">The packs hold documentation written by other projects, which are not affiliated with RefDesk and don’t endorse it. Files and license texts are in <a href="https://github.com/Bijay-Shre-stha/refdesk-packs">refdesk-packs</a>.</p>
+  </div>
+</section>
+
+<section class="row" aria-labelledby="how">
+  <div>
+    <h2 id="how">You index. The assistant only reads.</h2>
+    <p>The command line is the only thing that writes. The MCP server opens the same data read-only, and picks up new content without a restart.</p>
+    <p><a href="docs.html#architecture">Architecture and storage</a></p>
+  </div>
+  <div>
+    <ol class="flow">
+      <li class="box"><strong>refdesk CLI</strong>Crawls sites, imports packs, refreshes and removes sources.</li>
+      <li class="by"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M14 6l6 6-6 6"/></svg>writes</li>
+      <li class="box"><strong>Your data directory</strong>SQLite holds the content, Tantivy the search index.</li>
+      <li class="by"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17M14 6l6 6-6 6"/></svg>reads only</li>
+      <li class="box"><strong>refdesk serve</strong>Answers your AI client over MCP (stdio).</li>
+    </ol>
+    <h3>Exactly five tools</h3>
+    <dl class="opts">
+      <dt>search_docs</dt><dd>Ranked results with short snippets</dd>
+      <dt>get_chunk</dt><dd>One complete section</dd>
+      <dt>get_document</dt><dd>One page of a document</dd>
+      <dt>list_sources</dt><dd>What is indexed</dd>
+      <dt>get_source_status</dt><dd>Counts and the last crawl’s results</dd>
+    </dl>
+    <p><a href="docs.html#mcp">Inputs, limits and errors</a></p>
+  </div>
+</section>
+
+<section class="row" aria-labelledby="perf">
+  <div>
+    <h2 id="perf">Starts in 49 ms</h2>
+    <p>RefDesk 0.1.0 against <a href="https://github.com/arabold/docs-mcp-server">docs-mcp-server</a> 3.6.1, the closest open-source equivalent: same 113-page site, same 20 queries, same laptop, full-text search only.</p>
+    <p class="muted">One recorded run, 2026-12-17. In a second run that day both were faster and RefDesk still led.</p>
+    <p><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/docs/benchmarks.md">Method, every number and the caveats</a></p>
+  </div>
+  <div class="scroll">
+    <table class="bench">
+      <caption>Lower is better. Bars are to scale within each row.</caption>
+      <thead><tr><th scope="col">Measure</th><th scope="col">RefDesk</th><th scope="col">docs-mcp-server</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Cold start</th><td>49 ms<span class="bar rd" style="width:1%"></span></td><td>4,915 ms<span class="bar" style="width:100%"></span></td></tr>
+        <tr><th scope="row">Idle memory</th><td>8 MiB<span class="bar rd" style="width:2.3%"></span></td><td>349 MiB<span class="bar" style="width:100%"></span></td></tr>
+        <tr><th scope="row">Search, median</th><td>2.0 ms<span class="bar rd" style="width:8.2%"></span></td><td>24.5 ms<span class="bar" style="width:100%"></span></td></tr>
+        <tr><th scope="row">Search, p95</th><td>12.8 ms<span class="bar rd" style="width:30.5%"></span></td><td>42.0 ms<span class="bar" style="width:100%"></span></td></tr>
+        <tr><th scope="row">Install size</th><td>18.9 MB<span class="bar rd" style="width:4%"></span></td><td>478 MB, plus Node<span class="bar" style="width:100%"></span></td></tr>
+        <tr><th scope="row">Index size</th><td>10.2 MB<span class="bar rd" style="width:100%"></span></td><td>8.9 MB<span class="bar" style="width:87.3%"></span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="row" aria-labelledby="safe">
+  <div>
+    <h2 id="safe">Safe to hand to an agent</h2>
+    <p>The first five guarantees are enforced in code and checked by tests.</p>
+    <p><a href="docs.html#safety">See which tests</a></p>
+  </div>
+  <dl class="facts">
+    <div><dt>The server can’t write, crawl or delete</dt><dd>It doesn’t depend on the crawler or the indexer, and opens SQLite read-only.</dd></div>
+    <div><dt>Answers stay small</dt><dd>5 results by default and at most 20, at most 2 per document, snippets up to 1,200 characters. The server applies the limits whatever the client asks for.</dd></div>
+    <div><dt>The crawler can’t be pointed at your network</dt><dd>Loopback, private, link-local and cloud-metadata addresses are blocked, and the resolved IP is checked on every redirect.</dd></div>
+    <div><dt>A crash doesn’t leave bad data behind silently</dt><dd>Every change is journaled. An interrupted one is recovered, or flagged for repair.</dd></div>
+    <div><dt>One writer at a time</dt><dd>An operating system file lock, released even if the process dies.</dd></div>
+    <div><dt>Your index stays on your machine</dt><dd>Everything is stored in your data directory, and document content is never logged.</dd></div>
+  </dl>
+</section>
+
+<section class="row" id="install" aria-labelledby="ins">
+  <div>
+    <h2 id="ins">Install</h2>
+    <p><a href="docs.html#install">Updating, and setting up a client by hand</a></p>
+  </div>
+  <div>
+    <h3>Prebuilt binary</h3>
+    <p>Download the archive for your platform from the <a href="https://github.com/Bijay-Shre-stha/refdesk/releases/latest">latest release</a>, unpack it, put <code>refdesk</code> on your <code>PATH</code>, and check it against <code>SHA256SUMS.txt</code>.</p>
+    <dl class="opts">
+      <dt>Windows</dt><dd>x86_64, <code>.zip</code></dd>
+      <dt>macOS</dt><dd>Apple silicon and Intel, <code>.tar.gz</code></dd>
+      <dt>Linux</dt><dd>x86_64, <code>.tar.gz</code></dd>
+    </dl>
+    <h3>With cargo-binstall</h3>
+    <p>Downloads the same binary instead of compiling.</p>
+    <div class="code"><pre>cargo binstall refdesk</pre></div>
+    <h3>From source</h3>
+    <p>Needs a stable Rust toolchain.</p>
+    <div class="code"><pre>cargo install refdesk</pre></div>
+  </div>
+</section>
+
+</main>
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="docs.html">Docs</a></li>
+      <li><a href="https://github.com/Bijay-Shre-stha/refdesk">GitHub</a></li>
+      <li><a href="https://crates.io/crates/refdesk">crates.io</a></li>
+      <li><a href="https://github.com/Bijay-Shre-stha/refdesk-packs">refdesk-packs</a></li>
+      <li><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/SECURITY.md">Security</a></li>
+    </ul>
+    <p class="small muted">Licensed under <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/LICENSE-MIT">MIT</a> or <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/LICENSE-APACHE">Apache-2.0</a>, at your option. Product names belong to their owners and don’t imply endorsement.</p>
+    <p class="small muted">This website uses Google Analytics, loaded with Google Tag Manager, only if you accept. <button class="link" type="button" id="cookie-settings" hidden>Cookie settings</button> <span id="cookie-status" role="status"></span></p>
+  </div>
+</footer>
+</body>
+</html>

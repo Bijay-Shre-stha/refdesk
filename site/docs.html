@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RefDesk docs: commands, packs, MCP tools and configuration</title>
+<meta name="description" content="Everything RefDesk 0.6.0 does: installing, connecting AI clients, syncing lockfiles, ready-made packs, every command, the five MCP tools, crawling rules, configuration and troubleshooting.">
+<link rel="canonical" href="https://bijay-shre-stha.github.io/refdesk/docs.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="RefDesk">
+<meta property="og:title" content="RefDesk docs">
+<meta property="og:description" content="Every command, pack, MCP tool and setting in RefDesk 0.6.0.">
+<meta property="og:url" content="https://bijay-shre-stha.github.io/refdesk/docs.html">
+<meta name="theme-color" content="#edf1ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0c1411" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<script src="consent.js"></script>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./"><svg viewBox="0 0 32 32" aria-hidden="true"><path class="lamp" d="M3 15C3 8 8 5 16 5s13 3 13 10z"/><path class="stem" d="M14.5 15h3v9H23a2 2 0 0 1 2 2v2H7v-2a2 2 0 0 1 2-2h5.5z"/></svg>RefDesk</a>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="docs.html" aria-current="page">Docs</a></li>
+        <li><a href="docs.html#packs">Packs</a></li>
+        <li><a href="docs.html#cli">Commands</a></li>
+        <li><a href="https://github.com/Bijay-Shre-stha/refdesk">GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap doc">
+<nav class="toc" aria-labelledby="toc-h">
+  <h2 id="toc-h">On this page</h2>
+  <ol>
+    <li><a href="#install">Install and update</a></li>
+    <li><a href="#clients">Connect AI clients</a></li>
+    <li><a href="#sync">Project dependencies</a></li>
+    <li><a href="#any-site">Any documentation site</a></li>
+    <li><a href="#packs">Packs</a></li>
+    <li><a href="#cli">Commands</a></li>
+    <li><a href="#mcp">MCP tools</a></li>
+    <li><a href="#search">How search works</a></li>
+    <li><a href="#crawling">Crawling</a></li>
+    <li><a href="#configuration">Configuration</a></li>
+    <li><a href="#architecture">Storage and architecture</a></li>
+    <li><a href="#safety">Safety guarantees</a></li>
+    <li><a href="#benchmarks">Benchmarks</a></li>
+    <li><a href="#limitations">Limitations</a></li>
+    <li><a href="#troubleshooting">Troubleshooting</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#contributing">Contributing, license</a></li>
+  </ol>
+</nav>
+
+<main id="main" tabindex="-1">
+<h1>RefDesk docs</h1>
+<p class="lead">Everything RefDesk 0.6.0 does. New here? Start with the <a href="./#quick-start">quick start</a>.</p>
+
+<section aria-labelledby="install">
+<h2 id="install"><a href="#install">Install and update</a></h2>
+<p>RefDesk is one binary, with no Docker, Python, Node or cloud account. Check any install with <code>refdesk version</code>.</p>
+
+<h3 id="prebuilt"><a href="#prebuilt">Prebuilt binary</a></h3>
+<p>Download the archive for your platform from the <a href="https://github.com/Bijay-Shre-stha/refdesk/releases/latest">latest release</a>, unpack it, put <code>refdesk</code> (or <code>refdesk.exe</code>) on your <code>PATH</code>, and check it against <code>SHA256SUMS.txt</code>.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Platform</th><th scope="col">Archive name ends in</th></tr></thead>
+<tbody>
+<tr><th scope="row">Windows, x86_64</th><td><code>x86_64-pc-windows-<wbr>msvc.zip</code></td></tr>
+<tr><th scope="row">macOS, Apple silicon</th><td><code>aarch64-apple-<wbr>darwin.tar.gz</code></td></tr>
+<tr><th scope="row">macOS, Intel</th><td><code>x86_64-apple-<wbr>darwin.tar.gz</code></td></tr>
+<tr><th scope="row">Linux, x86_64</th><td><code>x86_64-unknown-<wbr>linux-gnu.tar.gz</code></td></tr>
+</tbody></table></div>
+<p>Other platforms, such as Linux on ARM, have no release binary: install from source.</p>
+
+<h3 id="cargo"><a href="#cargo">With cargo</a></h3>
+<p><a href="https://github.com/cargo-bins/cargo-binstall">cargo-binstall</a> downloads the same prebuilt binary instead of compiling:</p>
+<div class="code"><pre>cargo binstall refdesk</pre></div>
+<p>From source, with a stable Rust toolchain:</p>
+<div class="code"><pre>cargo install refdesk</pre></div>
+<p>Both install into <code>~/.cargo/bin</code>.</p>
+
+<h3 id="updating"><a href="#updating">Updating</a></h3>
+<div class="code"><pre>refdesk update <span class="f">--check</span>
+refdesk update</pre></div>
+<p><code><span class="f">--check</span></code> prints the current and latest version and changes nothing. <code>refdesk update</code> downloads the latest release, verifies it against <code>SHA256SUMS.txt</code> and replaces the binary. It refuses to run while an index write is in progress.</p>
+<p>If you installed with cargo, run <code>cargo install refdesk</code> instead. <code>refdesk update</code> leaves cargo’s copy alone.</p>
+<p>Other commands print a one-line notice on stderr when a newer release exists. They ask GitHub at most once a day, and only when run in a terminal. <code>refdesk serve</code> never checks. To turn it off, set <code>update_check = false</code> under <code>[general]</code> in the <a href="#configuration">configuration</a>.</p>
+</section>
+
+<section aria-labelledby="clients">
+<h2 id="clients"><a href="#clients">Connect AI clients</a></h2>
+<h3 id="setup-auto"><a href="#setup-auto">Automatically</a></h3>
+<p><code>refdesk setup</code> finds Claude Code, Codex, VS Code and Cursor and lists what it would change. Add <code><span class="f">--yes</span></code> to make the changes, then restart the clients.</p>
+<div class="code"><pre>refdesk setup
+refdesk setup <span class="f">--yes</span></pre></div>
+<ul>
+<li>It registers the MCP server for your user, with the full path of the binary, and never replaces an existing <code>refdesk</code> entry.</li>
+<li>For Claude Code and Codex it also adds a short rule that tells the agent to search RefDesk first. For VS Code and Cursor it prints that rule for you to paste.</li>
+<li>One client failing doesn’t stop the others.</li>
+<li>If you use <code><span class="f">--data-dir</span></code>, pass it to <code>setup</code> too, so the server reads the same data.</li>
+</ul>
+
+<h3 id="setup-manual"><a href="#setup-manual">By hand</a></h3>
+<p>Any MCP client that launches stdio servers works. The command is <code>refdesk</code> and the arguments are <code>["serve"]</code>.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Client</th><th scope="col">Where it goes</th></tr></thead>
+<tbody>
+<tr><th scope="row">Claude Code</th><td>Run the command below</td></tr>
+<tr><th scope="row">Claude Desktop</th><td><code>claude_desktop_<wbr>config.json</code>: <code>mcpServers</code> block</td></tr>
+<tr><th scope="row">Cursor</th><td><code>~/.cursor/<wbr>mcp.json</code>, or <code>.cursor/<wbr>mcp.json</code> in a project: <code>mcpServers</code> block</td></tr>
+<tr><th scope="row">Windsurf</th><td><code>~/.codeium/<wbr>windsurf/<wbr>mcp_config.json</code>: <code>mcpServers</code> block</td></tr>
+<tr><th scope="row">VS Code (Copilot)</th><td><code>.vscode/<wbr>mcp.json</code>: <code>servers</code> block</td></tr>
+<tr><th scope="row">Codex CLI</th><td><code>~/.codex/<wbr>config.toml</code>: TOML block</td></tr>
+</tbody></table></div>
+<h4>Claude Code</h4>
+<div class="code"><pre>claude mcp add refdesk <span class="f">--scope</span> user -- refdesk serve</pre></div>
+<h4>Claude Desktop, Cursor and Windsurf</h4>
+<div class="code"><pre data-label="mcpServers block">{
+  "mcpServers": {
+    "refdesk": { "command": "refdesk", "args": ["serve"] }
+  }
+}</pre></div>
+<h4>VS Code</h4>
+<div class="code"><pre data-label="VS Code servers block">{
+  "servers": {
+    "refdesk": { "type": "stdio", "command": "refdesk", "args": ["serve"] }
+  }
+}</pre></div>
+<h4>Codex CLI</h4>
+<div class="code"><pre data-label="Codex TOML block">[mcp_servers.refdesk]
+command = "refdesk"
+args = ["serve"]</pre></div>
+<p>Restart the client after editing its config.</p>
+
+<h3 id="setup-rule"><a href="#setup-rule">The rule for the agent</a></h3>
+<p>Agents often forget a server is there. This is the text <code>setup</code> adds or prints:</p>
+<div class="code"><pre data-label="agent rule">Before answering a question about a library, framework or API, or writing code that uses one, search the local documentation with the `refdesk` MCP server: start with `search_docs`, then `get_chunk` or `get_document` for the full text. Prefer what it returns over memory. If it has nothing relevant, say so and continue as usual.</pre></div>
+
+<h3 id="setup-undo"><a href="#setup-undo">Undo setup</a></h3>
+<dl class="opts">
+<dt>Claude Code</dt><dd>Run <code>claude mcp remove refdesk <span class="f">-s</span> user</code> and delete <code>~/.claude/rules/refdesk.md</code>.</dd>
+<dt>Codex</dt><dd>Run <code>codex mcp remove refdesk</code> and delete the <code>refdesk:start</code> to <code>refdesk:end</code> block in <code>~/.codex/AGENTS.md</code>.</dd>
+<dt>VS Code, Cursor</dt><dd>Delete the <code>refdesk</code> entry from the user <code>mcp.json</code>.</dd>
+</dl>
+</section>
+
+<section aria-labelledby="sync">
+<h2 id="sync"><a href="#sync">Project dependencies</a></h2>
+<p><code>refdesk sync</code> indexes the docs for what your project depends on. It reads every supported lockfile in the current directory, or in the nearest parent that has one.</p>
+<div class="code"><pre>refdesk sync <span class="f">--dry-run</span>
+refdesk sync</pre></div>
+<div class="scroll" role="region" aria-label="Supported lockfiles" tabindex="0"><table class="wide">
+<thead><tr><th scope="col">Lockfile</th><th scope="col">Docs it indexes</th><th scope="col">Version</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>Cargo.lock</code></th><td>docs.rs pages for each crates.io package. Path, git and other-registry packages are skipped.</td><td>The exact crate version</td></tr>
+<tr><th scope="row"><code>package-lock.json</code></th><td>Sites in the <a href="#pack-catalog">built-in catalog</a>. Needs a lockfile from npm 7 or later.</td><td>Usually the latest; <code>sync</code> tells you when that may differ from yours</td></tr>
+<tr><th scope="row"><code>uv.lock</code></th><td>Sites in the built-in catalog.</td><td>As for npm</td></tr>
+</tbody></table></div>
+<ul>
+<li>Direct dependencies only, unless you pass <code><span class="f">--all</span></code> or name packages with <code><span class="f">--only</span></code>.</li>
+<li>If the catalog has a ready-made pack, <code>sync</code> uses it. If the pack can’t be downloaded or fails its checks, it crawls the site.</li>
+<li>npm and Python packages that aren’t in the catalog are listed, for you to add with <code>refdesk add &lt;url&gt;</code>.</li>
+<li>Docs that are already indexed are skipped, so run it again after a lockfile changes or if it was interrupted.</li>
+<li>A source with some missing pages is skipped too; <code>sync</code> prints the <code>refresh</code> command that retries it.</li>
+<li>Old versions are never removed for you. Use <code>refdesk remove</code>.</li>
+</ul>
+
+<h3 id="exit-codes"><a href="#exit-codes">Exit codes</a></h3>
+<p>The same for <code>sync</code>, <code>index</code> and <code>refresh</code>. One site failing doesn’t stop the others in a <code>sync</code>.</p>
+<dl class="opts">
+<dt>0</dt><dd>Everything worked.</dd>
+<dt>1</dt><dd>An error. For <code>sync</code>: at least one site failed.</dd>
+<dt>2</dt><dd>Finished and saved, but some pages failed.</dd>
+</dl>
+
+<h3 id="sync-limits"><a href="#sync-limits">Limits</a></h3>
+<ul>
+<li><code>sync</code> holds the writer lock until it finishes, so other index writes are refused until then. The MCP server keeps answering meanwhile.</li>
+<li>A crate whose library name differs from its package name, or that has no docs on docs.rs, fails each time. Leave it out by naming the others with <code><span class="f">--only</span></code>, or use <code>refdesk add</code> with the right URL.</li>
+<li>Other lockfiles (pnpm, yarn, Poetry) aren’t read.</li>
+</ul>
+
+<h3 id="cargo-lock"><a href="#cargo-lock">Pick crates one at a time</a></h3>
+<p><code>add <span class="f">--cargo-lock</span></code> only registers sources, and only with <code><span class="f">--yes</span></code>. You then index the ones you want.</p>
+<div class="code"><pre>refdesk add <span class="f">--cargo-lock</span> Cargo.lock <span class="f">--direct-only</span>
+refdesk add <span class="f">--cargo-lock</span> Cargo.lock <span class="f">--direct-only</span> <span class="f">--yes</span>
+refdesk index &lt;source-id&gt;</pre></div>
+<p>Each source covers one crate version’s directory on docs.rs, so other versions, <code>src/</code> pages and <code>all.html</code> are never crawled. Rustdoc pages are titled by item path, such as <code>tokio::sync::Mutex</code>, and each declaration is kept as one code block.</p>
+</section>
+
+<section aria-labelledby="any-site">
+<h2 id="any-site"><a href="#any-site">Any documentation site</a></h2>
+<p>Register the site, index it with the id that <code>add</code> prints, then search.</p>
+<div class="code"><pre>refdesk add https://doc.rust-lang.org/book/
+refdesk index src_d6441241a2488ab1
+refdesk search "ownership and borrowing"</pre></div>
+<p>The URL sets the scope: only pages on that host and under that path are crawled. A URL that ends in a version, such as <code>https://docs.djangoproject.com/en/6.0</code>, covers only that version. See <a href="#crawling">Crawling</a>.</p>
+</section>
+
+<section aria-labelledby="packs">
+<h2 id="packs"><a href="#packs">Packs</a></h2>
+<p>A pack is one indexed source in a single file. Ready-made packs save you the crawl; your own packs move an index to another machine.</p>
+
+<h3 id="pack-ready"><a href="#pack-ready">Ready-made packs</a></h3>
+<div class="code"><pre>refdesk pack search django
+refdesk pack get django@5.2
+refdesk pack get react</pre></div>
+<p>A name without a version gets the newest one listed.</p>
+
+<h3 id="pack-catalog"><a href="#pack-catalog">The catalog</a></h3>
+<div class="scroll" role="region" aria-labelledby="cat-cap" tabindex="0"><table class="wide">
+<caption id="cat-cap">28 packs, built 2026-12-27. Where no version is pinned, the pack holds what the site showed that day.</caption>
+<thead><tr><th scope="col">Pack</th><th scope="col">Used by <code>sync</code> for</th><th scope="col">Docs license</th><th scope="col">Size</th><th scope="col">Made from</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>tokio@1.55.0</code></th><td>crate: <code>tokio</code></td><td><a href="https://github.com/tokio-rs/tokio/blob/master/LICENSE">MIT</a></td><td class="num">5.9 MB</td><td><a href="https://docs.rs/tokio/1.55.0/tokio/index.html">docs.rs/tokio/1.55.0/tokio</a></td></tr>
+<tr><th scope="row"><code>serde@1.0.230</code></th><td>crate: <code>serde</code></td><td><a href="https://github.com/serde-rs/serde/blob/master/LICENSE-MIT">MIT OR Apache-2.0</a></td><td class="num">3.2 MB</td><td><a href="https://docs.rs/serde/1.0.230/serde/index.html">docs.rs/serde/1.0.230/serde</a></td></tr>
+<tr><th scope="row"><code>anyhow@1.0.105</code></th><td>crate: <code>anyhow</code></td><td><a href="https://github.com/dtolnay/anyhow/blob/master/LICENSE-MIT">MIT OR Apache-2.0</a></td><td class="num">0.3 MB</td><td><a href="https://docs.rs/anyhow/1.0.105/anyhow/index.html">docs.rs/anyhow/1.0.105/anyhow</a></td></tr>
+<tr><th scope="row"><code>react</code></th><td>npm: <code>react</code>, <code>react-dom</code></td><td><a href="https://github.com/reactjs/react.dev/blob/main/LICENSE-DOCS.md">CC-BY-4.0</a></td><td class="num">3.2 MB</td><td><a href="https://react.dev/reference/react">react.dev/reference</a></td></tr>
+<tr><th scope="row"><code>nextjs</code></th><td>npm: <code>next</code></td><td><a href="https://github.com/vercel/next.js/blob/canary/license.md">MIT</a></td><td class="num">6.5 MB</td><td><a href="https://nextjs.org/docs/app">nextjs.org/docs/app</a></td></tr>
+<tr><th scope="row"><code>vue</code></th><td>npm: <code>vue</code></td><td><a href="https://github.com/vuejs/docs/blob/main/LICENSE">CC-BY-4.0</a></td><td class="num">2.3 MB</td><td><a href="https://vuejs.org/">vuejs.org</a></td></tr>
+<tr><th scope="row"><code>svelte</code></th><td>npm: <code>svelte</code></td><td><a href="https://github.com/sveltejs/svelte/blob/main/LICENSE.md">MIT</a></td><td class="num">1.4 MB</td><td><a href="https://svelte.dev/docs/svelte">svelte.dev/docs/svelte</a></td></tr>
+<tr><th scope="row"><code>express@5</code></th><td>npm: <code>express</code></td><td><a href="https://github.com/expressjs/expressjs.com/blob/main/LICENSE.md">CC-BY-4.0</a></td><td class="num">0.5 MB</td><td><a href="https://expressjs.com/en/5x/api/">expressjs.com/en/5x</a></td></tr>
+<tr><th scope="row"><code>typescript</code></th><td>npm: <code>typescript</code></td><td><a href="https://github.com/microsoft/TypeScript-Website/blob/v2/LICENSE">CC-BY-4.0</a></td><td class="num">4.4 MB</td><td><a href="https://www.typescriptlang.org/docs/handbook">www.typescriptlang.org/docs/handbook</a></td></tr>
+<tr><th scope="row"><code>vite</code></th><td>npm: <code>vite</code></td><td><a href="https://github.com/vitejs/vite/blob/main/LICENSE">MIT</a></td><td class="num">1.3 MB</td><td><a href="https://vite.dev/">vite.dev</a></td></tr>
+<tr><th scope="row"><code>vitest</code></th><td>npm: <code>vitest</code></td><td><a href="https://github.com/vitest-dev/vitest/blob/main/LICENSE">MIT</a></td><td class="num">3.4 MB</td><td><a href="https://vitest.dev/">vitest.dev</a></td></tr>
+<tr><th scope="row"><code>zod</code></th><td>npm: <code>zod</code></td><td><a href="https://github.com/colinhacks/zod/blob/main/LICENSE">MIT</a></td><td class="num">0.8 MB</td><td><a href="https://zod.dev/">zod.dev</a></td></tr>
+<tr><th scope="row"><code>eslint</code></th><td>npm: <code>eslint</code></td><td><a href="https://github.com/eslint/eslint/blob/main/LICENSE">MIT</a></td><td class="num">6.1 MB</td><td><a href="https://eslint.org/docs/latest">eslint.org/docs/latest</a></td></tr>
+<tr><th scope="row"><code>prettier</code></th><td>npm: <code>prettier</code></td><td><a href="https://github.com/prettier/prettier/blob/main/LICENSE">MIT</a></td><td class="num">0.6 MB</td><td><a href="https://prettier.io/docs">prettier.io/docs</a></td></tr>
+<tr><th scope="row"><code>fastify</code></th><td>npm: <code>fastify</code></td><td><a href="https://github.com/fastify/fastify/blob/main/LICENSE">MIT</a></td><td class="num">1.4 MB</td><td><a href="https://fastify.dev/docs/latest">fastify.dev/docs/latest</a></td></tr>
+<tr><th scope="row"><code>playwright</code></th><td>npm: <code>playwright</code>, <code>@playwright/test</code></td><td><a href="https://github.com/microsoft/playwright/blob/main/LICENSE">Apache-2.0</a></td><td class="num">5.7 MB</td><td><a href="https://playwright.dev/docs/intro">playwright.dev/docs</a></td></tr>
+<tr><th scope="row"><code>hono</code></th><td>npm: <code>hono</code></td><td><a href="https://github.com/honojs/website/blob/main/LICENSE">MIT</a></td><td class="num">1.0 MB</td><td><a href="https://hono.dev/docs">hono.dev/docs</a></td></tr>
+<tr><th scope="row"><code>requests</code></th><td>PyPI: <code>requests</code></td><td><a href="https://github.com/psf/requests/blob/main/LICENSE">Apache-2.0</a></td><td class="num">0.9 MB</td><td><a href="https://requests.readthedocs.io/en/latest">requests.readthedocs.io/en/latest</a></td></tr>
+<tr><th scope="row"><code>fastapi</code></th><td>PyPI: <code>fastapi</code></td><td><a href="https://github.com/fastapi/fastapi/blob/master/LICENSE">MIT</a></td><td class="num">1.4 MB</td><td><a href="https://fastapi.tiangolo.com/tutorial/">fastapi.tiangolo.com/tutorial</a></td></tr>
+<tr><th scope="row"><code>pydantic</code></th><td>PyPI: <code>pydantic</code></td><td><a href="https://github.com/pydantic/pydantic/blob/main/LICENSE">MIT</a></td><td class="num">4.6 MB</td><td><a href="https://pydantic.dev/docs/validation/latest">pydantic.dev/docs/validation/latest</a></td></tr>
+<tr><th scope="row"><code>django@6.0</code></th><td>PyPI: <code>django</code></td><td><a href="https://github.com/django/django/blob/main/LICENSE">BSD-3-Clause</a></td><td class="num">15.9 MB</td><td><a href="https://docs.djangoproject.com/en/6.0/">docs.djangoproject.com/en/6.0</a></td></tr>
+<tr><th scope="row"><code>django@5.2</code></th><td>PyPI: <code>django</code></td><td><a href="https://github.com/django/django/blob/main/LICENSE">BSD-3-Clause</a></td><td class="num">15.4 MB</td><td><a href="https://docs.djangoproject.com/en/5.2/">docs.djangoproject.com/en/5.2</a></td></tr>
+<tr><th scope="row"><code>flask</code></th><td>PyPI: <code>flask</code></td><td><a href="https://github.com/pallets/flask/blob/main/LICENSE.txt">BSD-3-Clause</a></td><td class="num">1.9 MB</td><td><a href="https://flask.palletsprojects.com/en/stable">flask.palletsprojects.com/en/stable</a></td></tr>
+<tr><th scope="row"><code>click</code></th><td>PyPI: <code>click</code></td><td><a href="https://github.com/pallets/click/blob/main/LICENSE.txt">BSD-3-Clause</a></td><td class="num">1.2 MB</td><td><a href="https://click.palletsprojects.com/en/stable">click.palletsprojects.com/en/stable</a></td></tr>
+<tr><th scope="row"><code>numpy</code></th><td>PyPI: <code>numpy</code></td><td><a href="https://github.com/numpy/numpy/blob/main/LICENSE.txt">BSD-3-Clause</a></td><td class="num">14.5 MB</td><td><a href="https://numpy.org/doc/stable">numpy.org/doc/stable</a></td></tr>
+<tr><th scope="row"><code>pandas</code></th><td>PyPI: <code>pandas</code></td><td><a href="https://github.com/pandas-dev/pandas/blob/main/LICENSE">BSD-3-Clause</a></td><td class="num">9.0 MB</td><td><a href="https://pandas.pydata.org/docs/reference/index.html">pandas.pydata.org/docs/reference</a></td></tr>
+<tr><th scope="row"><code>pytest</code></th><td>PyPI: <code>pytest</code></td><td><a href="https://github.com/pytest-dev/pytest/blob/main/LICENSE">MIT</a></td><td class="num">7.1 MB</td><td><a href="https://docs.pytest.org/en/stable">docs.pytest.org/en/stable</a></td></tr>
+<tr><th scope="row"><code>httpx</code></th><td>PyPI: <code>httpx</code></td><td><a href="https://github.com/encode/httpx/blob/master/LICENSE.md">BSD-3-Clause</a></td><td class="num">0.3 MB</td><td><a href="https://www.python-httpx.org/">www.python-httpx.org</a></td></tr>
+</tbody></table></div>
+<p>The catalog also knows the site of <strong>tailwindcss</strong>, but has no pack for it because the license of its docs is unclear. Crawl it instead: <code>refdesk add https://tailwindcss.com/docs</code>.</p>
+<p>These packs hold documentation written by other projects, which are not affiliated with RefDesk and don’t endorse it. Pages were converted to Markdown, navigation and images left out, and repeated pages removed. Files and license texts are in <a href="https://github.com/Bijay-Shre-stha/refdesk-packs">refdesk-packs</a>; if you maintain one of these projects and want its pack changed or removed, open an issue there.</p>
+
+<h3 id="pack-verify"><a href="#pack-verify">How packs are verified</a></h3>
+<ul>
+<li><strong>Ready-made packs:</strong> the size and SHA-256 of each one are built into the RefDesk release. A file that doesn’t match is refused before anything is written, and so is one that holds a different site.</li>
+<li><strong>Every pack:</strong> the format version, checksum, counts, URL scope and size limits are checked before anything is written.</li>
+<li><strong>Packs from other people:</strong> the checksum catches damage, not forgery. Import only packs you trust.</li>
+</ul>
+
+<h3 id="pack-own"><a href="#pack-own">Share your own index</a></h3>
+<p>Export on one machine, import on another. Importing needs no network access.</p>
+<div class="code"><pre>refdesk pack export src_d6441241a2488ab1 <span class="f">-o</span> book.rdpack
+refdesk pack import book.rdpack <span class="f">--as</span> "Rust book"</pre></div>
+<p>Only a source that has been indexed can be exported. <code>refdesk status</code> shows when a source was imported, and the next successful <code>refresh</code> crawls the site and clears that. Importing needs about three times the pack’s size in memory.</p>
+</section>
+
+<section aria-labelledby="cli">
+<h2 id="cli"><a href="#cli">Commands</a></h2>
+<p>Every command, with all its options. <code>refdesk help &lt;command&gt;</code> prints the same in the terminal.</p>
+<h3 id="cli-global"><a href="#cli-global">Options for every command</a></h3>
+<dl class="opts">
+<dt><span class="f">--data-dir</span> &lt;path&gt;</dt><dd>Data directory. Default: <code>~/.refdesk</code>.</dd>
+<dt><span class="f">--json</span></dt><dd>Print <code>search</code> and <code>get</code> results as JSON.</dd>
+<dt><span class="f">-h</span>, <span class="f">--help</span></dt><dd>Print help.</dd>
+<dt>-V, <span class="f">--version</span></dt><dd>Print the version (<code>refdesk <span class="f">--version</span></code>).</dd>
+</dl>
+
+<h3 id="cli-setup"><a href="#cli-setup"><code>setup</code></a></h3>
+<p>Connect AI clients to the MCP server. See <a href="#clients">Connect AI clients</a>.</p>
+<div class="code"><pre>refdesk setup <span class="f">--client</span> claude,cursor <span class="f">--yes</span></pre></div>
+<dl class="opts">
+<dt><span class="f">--client</span> &lt;names&gt;</dt><dd>Only these: <code>claude</code>, <code>codex</code>, <code>vscode</code>, <code>cursor</code>. Default: every one found.</dd>
+<dt><span class="f">--yes</span></dt><dd>Make the changes. Without it, only list them.</dd>
+</dl>
+
+<h3 id="cli-sync"><a href="#cli-sync"><code>sync</code></a></h3>
+<p>Index the docs for this project’s Rust, npm and Python dependencies that aren’t indexed yet. See <a href="#sync">Project dependencies</a>.</p>
+<div class="code"><pre>refdesk sync <span class="f">--only</span> serde,react</pre></div>
+<dl class="opts">
+<dt><span class="f">--lock</span> &lt;path&gt;</dt><dd>Read this lockfile only.</dd>
+<dt><span class="f">--all</span></dt><dd>Include indirect dependencies.</dd>
+<dt><span class="f">--only</span> &lt;a,b&gt;</dt><dd>Only these packages, direct or not. Not with <code><span class="f">--all</span></code>.</dd>
+<dt><span class="f">--dry-run</span></dt><dd>Only list what would be indexed.</dd>
+</dl>
+
+<h3 id="cli-add"><a href="#cli-add"><code>add</code></a></h3>
+<p>Register a source and print its id. It doesn’t crawl; run <code>index</code> next.</p>
+<div class="code"><pre>refdesk add https://doc.rust-lang.org/book/ <span class="f">--name</span> "Rust book"</pre></div>
+<div class="code"><pre>refdesk add <span class="f">--cargo-lock</span> Cargo.lock <span class="f">--only</span> serde,tokio <span class="f">--yes</span></pre></div>
+<dl class="opts">
+<dt><span class="f">--name</span> &lt;name&gt;</dt><dd>Name for the source. Default: its host and path. Only with a URL.</dd>
+<dt><span class="f">--cargo-lock</span> &lt;path&gt;</dt><dd>Instead of a URL: one docs.rs source per crates.io package version, named <code>&lt;crate&gt;@&lt;version&gt;</code>.</dd>
+<dt><span class="f">--only</span> &lt;a,b&gt;</dt><dd>With <code><span class="f">--cargo-lock</span></code>: only these crates.</dd>
+<dt><span class="f">--direct-only</span></dt><dd>With <code><span class="f">--cargo-lock</span></code>: only direct dependencies.</dd>
+<dt><span class="f">--yes</span></dt><dd>With <code><span class="f">--cargo-lock</span></code>: register them. Without it, only list them.</dd>
+</dl>
+
+<h3 id="cli-index"><a href="#cli-index"><code>index</code></a></h3>
+<p>Crawl and index a source for the first time.</p>
+<div class="code"><pre>refdesk index src_d6441241a2488ab1</pre></div>
+
+<h3 id="cli-refresh"><a href="#cli-refresh"><code>refresh</code></a></h3>
+<p>Crawl a source again and re-index only the pages that changed. Pages it can’t reach are kept.</p>
+<div class="code"><pre>refdesk refresh src_d6441241a2488ab1</pre></div>
+
+<h3 id="cli-remove"><a href="#cli-remove"><code>remove</code></a></h3>
+<p>Delete a source and everything indexed from it. It doesn’t ask first.</p>
+<div class="code"><pre>refdesk remove src_d6441241a2488ab1</pre></div>
+
+<h3 id="cli-sources"><a href="#cli-sources"><code>sources</code></a></h3>
+<p>List sources with id, status, name, URL and last index time.</p>
+<div class="code"><pre>refdesk sources</pre></div>
+
+<h3 id="cli-status"><a href="#cli-status"><code>status</code></a></h3>
+<p>Show one source’s document and chunk counts, and its last crawl.</p>
+<div class="code"><pre>refdesk status src_d6441241a2488ab1</pre></div>
+
+<h3 id="cli-search"><a href="#cli-search"><code>search</code></a></h3>
+<p>Search the index, with the same limits as the MCP server.</p>
+<div class="code"><pre>refdesk search "MutexGuard await" <span class="f">--limit</span> 3</pre></div>
+<dl class="opts">
+<dt><span class="f">--source</span> &lt;id&gt;</dt><dd>Only this source.</dd>
+<dt><span class="f">--limit</span> &lt;n&gt;</dt><dd>Number of results. Default 5, at most 20.</dd>
+</dl>
+
+<h3 id="cli-get"><a href="#cli-get"><code>get chunk</code> and <code>get document</code></a></h3>
+<p>Print one complete chunk, or one page of a document. The ids come from <code>search</code>.</p>
+<div class="code"><pre>refdesk get chunk chk_eed50c2a7aa0c7c4</pre></div>
+<div class="code"><pre>refdesk get document doc_49e961930d57a20f <span class="f">--offset</span> 8000</pre></div>
+<dl class="opts">
+<dt><span class="f">--offset</span> &lt;n&gt;</dt><dd><code>document</code> only: character to start from. Default 0.</dd>
+<dt><span class="f">--max-chars</span> &lt;n&gt;</dt><dd><code>document</code> only: characters to return. Default and most: 8,000, unless you change <code>mcp.document_max_chars</code>.</dd>
+</dl>
+
+<h3 id="cli-pack"><a href="#cli-pack"><code>pack</code></a></h3>
+<p>Find, download, write and load <a href="#packs">packs</a>.</p>
+<h4><code>pack search</code></h4>
+<p>Find documentation in the built-in catalog, by site or package name.</p>
+<div class="code"><pre>refdesk pack search react</pre></div>
+<h4><code>pack get</code></h4>
+<p>Download a ready-made pack and import it, with no crawl.</p>
+<div class="code"><pre>refdesk pack get django@6.0</pre></div>
+<dl class="opts"><dt><span class="f">--replace</span></dt><dd>Replace an existing source with the same URL.</dd></dl>
+<h4><code>pack export</code></h4>
+<p>Write one source to a portable, checksummed file.</p>
+<div class="code"><pre>refdesk pack export src_d6441241a2488ab1 <span class="f">-o</span> book.rdpack</pre></div>
+<dl class="opts"><dt><span class="f">-o</span>, <span class="f">--output</span> &lt;file&gt;</dt><dd>Default: <code>&lt;source-id&gt;.rdpack</code>.</dd></dl>
+<h4><code>pack import</code></h4>
+<p>Load a pack as a source, with no network access.</p>
+<div class="code"><pre>refdesk pack import book.rdpack</pre></div>
+<dl class="opts">
+<dt><span class="f">--as</span> &lt;name&gt;</dt><dd>Name for the source. Default: the name in the pack.</dd>
+<dt><span class="f">--replace</span></dt><dd>Replace an existing source with the same URL.</dd>
+</dl>
+
+<h3 id="cli-serve"><a href="#cli-serve"><code>serve</code></a></h3>
+<p>Start the read-only MCP server on stdio. Your AI client runs this for you.</p>
+<div class="code"><pre>refdesk serve</pre></div>
+
+<h3 id="cli-doctor"><a href="#cli-doctor"><code>doctor</code></a></h3>
+<p>Check the database, the search index, the writer lock and interrupted operations.</p>
+<div class="code"><pre>refdesk doctor</pre></div>
+<dl class="opts"><dt><span class="f">--repair</span></dt><dd>Rebuild the whole search index from the SQLite database.</dd></dl>
+
+<h3 id="cli-update"><a href="#cli-update"><code>update</code></a></h3>
+<p>Replace the binary with the latest GitHub release. See <a href="#updating">Updating</a>.</p>
+<div class="code"><pre>refdesk update</pre></div>
+<dl class="opts"><dt><span class="f">--check</span></dt><dd>Only print the current and latest version.</dd></dl>
+
+<h3 id="cli-version"><a href="#cli-version"><code>version</code> and <code>help</code></a></h3>
+<p>Print the installed version, or the help for a command.</p>
+<div class="code"><pre>refdesk version
+refdesk help sync</pre></div>
+</section>
+
+<section aria-labelledby="mcp">
+<h2 id="mcp"><a href="#mcp">MCP tools</a></h2>
+<p>The server has exactly five tools, all marked read-only. It never crawls, refreshes, writes or removes. Results come back as structured JSON, and as the same JSON in text form.</p>
+<div class="scroll" role="region" aria-label="MCP tools" tabindex="0"><table class="wide">
+<thead><tr><th scope="col">Tool</th><th scope="col">Inputs</th><th scope="col">Returns</th></tr></thead>
+<tbody>
+<tr><th scope="row"><code>search_docs</code></th><td><code>query</code> (required), <code>source_id</code>, <code>limit</code></td><td>Ranked results with snippets, URLs, <code>document_id</code> and <code>chunk_id</code></td></tr>
+<tr><th scope="row"><code>get_chunk</code></th><td><code>chunk_id</code> (required)</td><td>One complete chunk, not shortened</td></tr>
+<tr><th scope="row"><code>get_document</code></th><td><code>document_id</code> (required), <code>offset</code>, <code>max_chars</code></td><td>One page of a document</td></tr>
+<tr><th scope="row"><code>list_sources</code></th><td>None</td><td>Every source with its status, and <code>imported_at</code> if it came from a pack</td></tr>
+<tr><th scope="row"><code>get_source_status</code></th><td><code>source_id</code> (required)</td><td>Document and chunk counts, the last crawl’s results, <code>imported_at</code></td></tr>
+</tbody></table></div>
+
+<h3 id="mcp-limits"><a href="#mcp-limits">Limits</a></h3>
+<p>The server applies these whatever the client sends.</p>
+<dl class="opts">
+<dt>Results</dt><dd>5 by default, at most 20, and at most 2 per document.</dd>
+<dt>Snippets</dt><dd>At most 1,200 characters.</dd>
+<dt>Document pages</dt><dd>8,000 characters by default, which is also the most unless you change <code>mcp.document_max_chars</code>.</dd>
+<dt>Offsets</dt><dd>Count Unicode characters, not bytes. When <code>truncated</code> is true, call again with <code>offset</code> set to <code>next_offset</code>. Past the end you get empty content.</dd>
+<dt>Score</dt><dd>A BM25 rank value, not a confidence.</dd>
+</dl>
+
+<h3 id="mcp-errors"><a href="#mcp-errors">Errors</a></h3>
+<p>Problems come back as tool errors with a readable message, so the assistant can see them and adjust: invalid input (an empty query, a limit of 0, a wrong type), an unknown id, nothing indexed yet, or an interrupted index operation.</p>
+
+<h3 id="mcp-example"><a href="#mcp-example">Example result</a></h3>
+<p>One <code>search_docs</code> result for “MutexGuard await”, with the snippet cut short here:</p>
+<pre class="out">{
+  "query": "MutexGuard await",
+  "total_results": 1,
+  "results": [
+    {
+      "document_id": "doc_49e961930d57a20f",
+      "chunk_id": "chk_eed50c2a7aa0c7c4",
+      "source_id": "src_c2fa30f5376da2e1",
+      "title": "tokio::sync::MutexGuard",
+      "url": "https://docs.rs/tokio/1.55.0/tokio/sync/struct.MutexGuard.html",
+      "heading": "tokio::sync::MutexGuard",
+      "snippet": "# tokio::sync::MutexGuard …",
+      "score": 48.865086
+    }
+  ]
+}</pre>
+</section>
+
+<section aria-labelledby="search">
+<h2 id="search"><a href="#search">How search works</a></h2>
+<ul>
+<li><strong>Full-text, ranked with BM25.</strong> A match in a page title counts three times as much as one in the body, and a match in a heading twice as much.</li>
+<li><strong>Plain questions are fine.</strong> Punctuation in a query never causes a syntax error.</li>
+<li><strong>Results are sections, not pages.</strong> Pages are split at headings into chunks of about 300 words (50 to 500), with 50 words of overlap when a section continues. Code blocks are kept whole where possible. The same page always splits the same way.</li>
+<li><strong>Snippets centre on the match.</strong> If the match was only in the title or heading, you get the start of the section.</li>
+<li><strong>New content appears without a restart.</strong> The server checks for new index data before every search.</li>
+</ul>
+<p>It matches words, not meaning. Semantic search is on the <a href="#roadmap">roadmap</a>, not in this release.</p>
+</section>
+
+<section aria-labelledby="crawling">
+<h2 id="crawling"><a href="#crawling">Crawling</a></h2>
+<h3 id="crawl-find"><a href="#crawl-find">What gets crawled</a></h3>
+<ul>
+<li>Pages come from the site’s sitemaps and from links. On docs.rs, only from links.</li>
+<li>Only the source’s exact host and port, and only paths under its URL. Subdomains are out of scope.</li>
+<li>HTML pages only. Other content types are skipped.</li>
+<li>Navigation, sidebars, cookie banners and scripts are dropped. Headings, paragraphs, lists, links and code blocks are kept as Markdown.</li>
+</ul>
+<h3 id="crawl-polite"><a href="#crawl-polite">Limits and robots.txt</a></h3>
+<ul>
+<li>robots.txt is followed, for the <code>refdesk</code> agent and then <code>*</code>. If it can’t be reached or the server answers with a 5xx error, nothing is crawled.</li>
+<li>By default: 5,000 pages, 10 links deep, 5 requests at a time, 250 ms between requests, 5 MiB per page, 20 seconds per request, 3 retries. All of them are <a href="#configuration">settings</a>.</li>
+<li>At most 5 redirects, and never to another host.</li>
+<li>Only timeouts, connection failures, 429 and 5xx answers are retried, and <code>Retry-After</code> is honoured up to 60 seconds.</li>
+</ul>
+<h3 id="crawl-ssrf"><a href="#crawl-ssrf">Blocked addresses</a></h3>
+<p>Loopback, private, link-local, cloud-metadata, multicast and reserved addresses are refused, in IPv4 and IPv6. The address is checked when the name is resolved and again on every redirect, and RefDesk connects only to the address it checked. No setting turns this off.</p>
+<h3 id="crawl-dupes"><a href="#crawl-dupes">Repeated pages</a></h3>
+<p>Many sites serve one page at several URLs, such as <code>/a</code>, <code>/a.html</code> and <code>/a?id=heading</code>. RefDesk indexes identical text once, under the shortest URL, so copies don’t crowd out other results.</p>
+<div class="scroll"><table class="bench">
+<caption>One crawl of each site, 2026-12-27. Green: kept. Brass: copies left out. These sites were picked because they had copies; most of the others we packed had none.</caption>
+<thead><tr><th scope="col">Site</th><th scope="col">Pages kept</th></tr></thead>
+<tbody>
+<tr><th scope="row">ESLint</th><td>410 of 416<span class="bar stack" style="--kept:98.6%;width:100%"></span></td></tr>
+<tr><th scope="row">Zod</th><td>24 of 389<span class="bar stack" style="--kept:6.2%;width:93.5%"></span></td></tr>
+<tr><th scope="row">pytest</th><td>283 of 284<span class="bar stack" style="--kept:99.6%;width:68.3%"></span></td></tr>
+<tr><th scope="row">Vue</th><td>110 of 203<span class="bar stack" style="--kept:54.2%;width:48.8%"></span></td></tr>
+<tr><th scope="row">Prettier</th><td>39 of 49<span class="bar stack" style="--kept:79.6%;width:11.8%"></span></td></tr>
+</tbody></table></div>
+<h3 id="crawl-refresh"><a href="#crawl-refresh">What a refresh deletes</a></h3>
+<p>If every page was reached, pages no longer on the site are removed. If some failed, or the page limit was hit, a page is removed only when the site says it is gone (404, 410, or a redirect out of scope) or it is a copy of another page. Anything RefDesk just couldn’t reach is kept.</p>
+</section>
+
+<section aria-labelledby="configuration">
+<h2 id="configuration"><a href="#configuration">Configuration</a></h2>
+<p>Optional. Put a <code>config.toml</code> in <code>~/.refdesk/</code>, or in the directory you pass with <code><span class="f">--data-dir</span></code>. Every key has a default. An unknown key or an invalid value stops startup with a message that names it. There is a commented <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/examples/config.toml">example file</a>.</p>
+<div class="code"><pre data-label="example config.toml">[crawler]
+max_pages = 1000
+
+[search]
+default_limit = 8</pre></div>
+<p>Every setting with its default:</p>
+<h3 id="config-general"><a href="#config-general">[general]</a></h3>
+<dl class="opts settings">
+<dt>data_dir = "~/.refdesk"</dt><dd>Where the database, index and lock live. <code><span class="f">--data-dir</span></code> wins over it.</dd>
+<dt>log_level = "info"</dt><dd><code>trace</code>, <code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code>. Logs go to stderr.</dd>
+<dt>update_check = true</dt><dd>Look for a newer release at most once a day. Never in <code>serve</code>.</dd>
+</dl>
+<h3 id="config-crawler"><a href="#config-crawler">[crawler]</a></h3>
+<dl class="opts settings">
+<dt>max_pages = 5000</dt><dd>Stop a crawl after this many pages.</dd>
+<dt>max_depth = 10</dt><dd>Link hops from the source URL.</dd>
+<dt>concurrency = 5</dt><dd>Parallel requests per crawl.</dd>
+<dt>request_timeout_secs = 20</dt><dd>Time limit for one request.</dd>
+<dt>max_retries = 3</dt><dd>Retries for temporary failures.</dd>
+<dt>delay_between_requests_ms = 250</dt><dd>Pause between requests.</dd>
+<dt>max_response_bytes = 5242880</dt><dd>5 MiB. Larger pages are not indexed.</dd>
+<dt>respect_robots_txt = true</dt><dd>Follow robots.txt.</dd>
+</dl>
+<h3 id="config-chunking"><a href="#config-chunking">[chunking]</a></h3>
+<dl class="opts settings">
+<dt>target_words = 300</dt><dd>Words to aim for in a chunk.</dd>
+<dt>min_words = 50</dt><dd>Smallest chunk.</dd>
+<dt>max_words = 500</dt><dd>Largest chunk.</dd>
+<dt>overlap_words = 50</dt><dd>Words repeated when a section continues.</dd>
+</dl>
+<h3 id="config-search"><a href="#config-search">[search]</a></h3>
+<dl class="opts settings">
+<dt>default_limit = 5</dt><dd>Results when the caller gives no limit.</dd>
+<dt>max_limit = 20</dt><dd>Most results. You can lower it, not raise it.</dd>
+<dt>max_results_per_document = 2</dt><dd>Results from one document.</dd>
+<dt>snippet_max_chars = 1200</dt><dd>Longest snippet. You can lower it, not raise it.</dd>
+</dl>
+<h3 id="config-mcp"><a href="#config-mcp">[mcp]</a></h3>
+<dl class="opts settings">
+<dt>document_max_chars = 8000</dt><dd>Largest <code>get_document</code> page.</dd>
+<dt>reader_reload_interval_secs = 2</dt><dd>Accepted but unused: the server checks before every search.</dd>
+</dl>
+<h3 id="config-storage"><a href="#config-storage">[storage]</a></h3>
+<dl class="opts settings">
+<dt>sqlite_busy_timeout_ms = 5000</dt><dd>How long to wait for a busy database.</dd>
+<dt>pack_max_bytes = 268435456</dt><dd>256 MiB. Largest pack to import.</dd>
+<dt>pack_max_line_bytes = 16777216</dt><dd>16 MiB. Largest single document or chunk in a pack.</dd>
+</dl>
+<p>To change the log level for one run, set the <code>RUST_LOG</code> environment variable, for example <code>RUST_LOG=debug</code>. It takes precedence over <code>log_level</code>.</p>
+</section>
+
+<section aria-labelledby="architecture">
+<h2 id="architecture"><a href="#architecture">Storage and architecture</a></h2>
+<h3 id="data-dir"><a href="#data-dir">The data directory</a></h3>
+<p>Everything is under <code>~/.refdesk/</code>, unless you change it.</p>
+<dl class="opts">
+<dt>config.toml</dt><dd>Your settings, if you add any</dd>
+<dt>metadata.db</dt><dd>SQLite: content, sources and crawl history</dd>
+<dt>index/</dt><dd>The Tantivy search index</dd>
+<dt>locks/writer.lock</dt><dd>Locked while something writes. The file staying there is normal.</dd>
+<dt>logs/</dt><dd>Created but not used: logs go to stderr</dd>
+<dt>update-check.json</dt><dd>When RefDesk last looked for a release</dd>
+</dl>
+<p>SQLite holds the real copy of everything. The search index can always be rebuilt from it with <code>refdesk doctor <span class="f">--repair</span></code>. While RefDesk is running, SQLite keeps two more files next to <code>metadata.db</code>.</p>
+<h3 id="writes"><a href="#writes">Who writes, who reads</a></h3>
+<ul>
+<li>Only the CLI writes. <code>index</code>, <code>refresh</code>, <code>sync</code>, <code>remove</code>, <code>pack get</code>, <code>pack import</code> and <code>doctor <span class="f">--repair</span></code> take one exclusive operating system lock, and a second writer is refused with a clear message.</li>
+<li><code>refdesk serve</code> and <code>search</code> open the data read-only and keep working during a write.</li>
+<li>SQLite and Tantivy can’t commit together, so every change goes through a journal: Tantivy first, then SQLite, then the index generation goes up. An interrupted change is recovered before the next write, or reported.</li>
+</ul>
+<h3 id="stages"><a href="#stages">From page to result</a></h3>
+<p>The Rust workspace has one crate per stage: discovery, crawler, extractor, chunker, storage and indexer, search, then MCP and CLI. The <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/docs/refdesk.md">full specification</a> covers each one.</p>
+</section>
+
+<section aria-labelledby="safety">
+<h2 id="safety"><a href="#safety">Safety guarantees</a></h2>
+<p>Each one is enforced in code and checked by the test named with it.</p>
+<dl class="facts">
+<div><dt>The MCP server can’t write, crawl or delete</dt><dd>It doesn’t depend on the indexer or the crawler, and SQLite opens read-only.<br><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/.github/workflows/ci.yml">CI job <code>read-only-mcp</code></a>, <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/crates/refdesk-storage/src/lib.rs"><code>read_only_reads_but_cannot_write</code></a></dd></div>
+<div><dt>Exactly five tools, none that change anything</dt><dd>The list of tools is fixed.<br><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/crates/refdesk-mcp/src/tests.rs"><code>exposes_exactly_the_five_read_only_tools</code></a></dd></div>
+<div><dt>Bounded answers, whatever the client asks for</dt><dd>Limits are applied by the server.<br><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/crates/refdesk-mcp/src/tests.rs"><code>search_limits_are_enforced_server_side</code></a></dd></div>
+<div><dt>Unicode-safe paging</dt><dd>Offsets count characters, so a page never splits one.<br><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/crates/refdesk-mcp/src/tests.rs"><code>document_pages_rejoin_exactly_over_multibyte_text</code></a></dd></div>
+<div><dt>One writer at a time</dt><dd>An exclusive operating system file lock, released even if the process dies.<br><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/crates/refdesk-indexer/src/lib.rs"><code>second_lock_fails_and_drop_releases</code>, <code>lock_released_when_holder_process_dies</code></a></dd></div>
+<div><dt>No silently inconsistent data after a crash</dt><dd>Interrupted operations are recovered, or flagged for repair.<br><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/crates/refdesk-indexer/src/mutation.rs"><code>recovery_after_a_crash_at_each_step</code></a>, <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/crates/refdesk-search/src/tests.rs"><code>a_dead_writers_journal_entry_requires_recovery</code></a></dd></div>
+<div><dt>The crawler can’t be pointed at your network</dt><dd>Blocked addresses are checked on every redirect.<br><a href="https://github.com/Bijay-Shre-stha/refdesk/tree/main/crates/refdesk-crawler/src"><code>blocked_literal_urls</code>, <code>redirects_are_validated_on_every_hop</code>, <code>loopback_hostname_is_blocked_by_the_resolver</code></a></dd></div>
+</dl>
+<h3 id="network"><a href="#network">When RefDesk uses the network</a></h3>
+<ul>
+<li>To crawl the sites you add (<code>index</code>, <code>refresh</code>, <code>sync</code>).</li>
+<li>To download packs from GitHub (<code>pack get</code>, <code>sync</code>).</li>
+<li>To look for a new release on GitHub: <code>refdesk update</code>, and the daily check you can <a href="#updating">turn off</a>.</li>
+</ul>
+<p><code>refdesk serve</code> makes no network requests. Document content and sensitive headers are never logged.</p>
+</section>
+
+<section aria-labelledby="benchmarks">
+<h2 id="benchmarks"><a href="#benchmarks">Benchmarks</a></h2>
+<p>RefDesk 0.1.0 against <a href="https://github.com/arabold/docs-mcp-server">docs-mcp-server</a> 3.6.1 on Node 24.21.0, the closest open-source equivalent. Both indexed the Rust book (113 pages) and answered the same 20 queries, 10 times each, over MCP stdio, with full-text search only.</p>
+<div class="scroll"><table class="bench">
+<caption>Recorded run, 2026-12-17. Intel Core i5-1035G1, 16 GB RAM, SSD, Windows 11. Lower is better; bars are to scale within each row.</caption>
+<thead><tr><th scope="col">Measure</th><th scope="col">RefDesk</th><th scope="col">docs-mcp-server</th></tr></thead>
+<tbody>
+<tr><th scope="row">Cold start</th><td>49 ms<span class="bar rd" style="width:1.0%"></span></td><td>4,915 ms<span class="bar" style="width:100.0%"></span></td></tr>
+<tr><th scope="row">Idle memory</th><td>8 MiB<span class="bar rd" style="width:2.3%"></span></td><td>349 MiB<span class="bar" style="width:100.0%"></span></td></tr>
+<tr><th scope="row">Peak memory during queries</th><td>15 MiB<span class="bar rd" style="width:4.2%"></span></td><td>360 MiB<span class="bar" style="width:100.0%"></span></td></tr>
+<tr><th scope="row">Search, median</th><td>2.0 ms<span class="bar rd" style="width:8.2%"></span></td><td>24.5 ms<span class="bar" style="width:100.0%"></span></td></tr>
+<tr><th scope="row">Search, p95</th><td>12.8 ms<span class="bar rd" style="width:30.5%"></span></td><td>42.0 ms<span class="bar" style="width:100.0%"></span></td></tr>
+<tr><th scope="row">Index time</th><td>33 s<span class="bar rd" style="width:28.9%"></span></td><td>114 s<span class="bar" style="width:100.0%"></span></td></tr>
+<tr><th scope="row">Index size</th><td>10.2 MB<span class="bar rd" style="width:100.0%"></span></td><td>8.9 MB<span class="bar" style="width:87.3%"></span></td></tr>
+<tr><th scope="row">Install size</th><td>18.9 MB<span class="bar rd" style="width:4.0%"></span></td><td>478 MB, plus Node<span class="bar" style="width:100.0%"></span></td></tr>
+</tbody></table></div>
+<ul>
+<li>Cold start is the median of 10 launches. RefDesk’s first one took 2.2 s, most likely an antivirus scan of a new executable.</li>
+<li>Index time depends mostly on the network and on how each tool paces its requests, so treat it as indicative.</li>
+<li>docs-mcp-server’s index is slightly smaller. RefDesk stores the full text as well as the search index.</li>
+<li>In a second run later that day both servers were faster and RefDesk kept its leads: cold start 19–25 ms against 4,052 ms, search median 0.9–1.2 ms against 13.2 ms.</li>
+<li>docs-mcp-server exposes 12 tools, including <code>scrape_docs</code>, <code>remove_docs</code> and <code>fetch_url</code>. RefDesk exposes 5, all read-only.</li>
+</ul>
+<p>Numbers depend on the machine and network. The <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/docs/benchmarks.md">method, queries and scripts</a> are in the repository, so you can run it yourself.</p>
+</section>
+
+<section aria-labelledby="limitations">
+<h2 id="limitations"><a href="#limitations">Limitations</a></h2>
+<p>RefDesk reads public HTML documentation sites. It doesn’t support:</p>
+<ul>
+<li>pages that need JavaScript to render</li>
+<li>sites behind a login</li>
+<li>local Markdown folders, Git repositories or PDFs</li>
+<li>text that isn’t UTF-8: other encodings come out garbled</li>
+<li>search by meaning: it matches words</li>
+<li>indexing through MCP, or refreshing in the background: run <code>refdesk refresh</code> yourself</li>
+</ul>
+<p>Outside docs.rs, most sites document only their latest version, so npm and Python docs may be newer than what you have installed.</p>
+</section>
+
+<section aria-labelledby="troubleshooting">
+<h2 id="troubleshooting"><a href="#troubleshooting">Troubleshooting</a></h2>
+<p>Start with <code>refdesk doctor</code>. For more detail, run a command with <code>RUST_LOG=debug</code>.</p>
+<dl class="facts">
+<div><dt>The AI client can’t find <code>refdesk</code></dt><dd>Use the full path in its config, for example <code>"C:\\Users\\you\\.cargo\\bin\\refdesk.exe"</code> in JSON, then restart the client.</dd></div>
+<div><dt>The server doesn’t start: “no metadata database at …”</dt><dd>There is no data yet. Run <code>refdesk sync</code>, <code>refdesk pack get</code> or <code>refdesk add</code> once. If you use <code><span class="f">--data-dir</span></code>, give <code>serve</code> the same one.</dd></div>
+<div><dt>“Unable to open the search index (nothing indexed yet …)”</dt><dd>A source is registered but not indexed. Run <code>refdesk index &lt;source-id&gt;</code>.</dd></div>
+<div><dt>“Another process is currently modifying the RefDesk index.”</dt><dd>Wait for the running <code>index</code>, <code>refresh</code>, <code>sync</code>, <code>remove</code> or pack import to finish, then retry.</dd></div>
+<div><dt>“An incomplete indexing operation was detected.”</dt><dd>A write was interrupted. Run <code>refdesk doctor</code>, and <code>refdesk doctor <span class="f">--repair</span></code> if it reports incomplete operations.</dd></div>
+<div><dt>“Metadata database needs a migration”</dt><dd>You updated from an old version. Run <code>refdesk doctor</code> once.</dd></div>
+<div><dt>Some pages failed (exit code 2)</dt><dd>The rest is saved and searchable. Run <code>refdesk status &lt;source-id&gt;</code>, then <code>refdesk refresh &lt;source-id&gt;</code> to retry.</dd></div>
+<div><dt>“robots.txt unavailable; nothing crawled”</dt><dd>The site’s robots.txt couldn’t be reached or returned a server error. Try again later.</dd></div>
+<div><dt>One crate fails in every <code>sync</code></dt><dd>Its library name differs from its package name, or it has no docs on docs.rs. Name the others with <code><span class="f">--only</span></code>, or <code>refdesk add</code> the right URL.</dd></div>
+<div><dt>“No <code>packages</code> section” in package-lock.json</dt><dd>The lockfile is from before npm 7. Run <code>npm install</code> with npm 7 or later.</dd></div>
+<div><dt><code>pack get</code> says the site is already registered</dt><dd>Add <code><span class="f">--replace</span></code> to overwrite that source with the pack.</dd></div>
+<div><dt><code>setup</code> says the server is already registered, but it’s the wrong one</dt><dd><code>setup</code> never replaces an entry. <a href="#setup-undo">Remove it</a>, then run <code>refdesk setup <span class="f">--yes</span></code> again.</dd></div>
+<div><dt><code>update</code> says “Installed with cargo”</dt><dd>Run <code>cargo install refdesk</code>.</dd></div>
+</dl>
+<p>Still stuck? <a href="https://github.com/Bijay-Shre-stha/refdesk/issues">Open an issue</a>.</p>
+</section>
+
+<section aria-labelledby="roadmap">
+<h2 id="roadmap"><a href="#roadmap">Roadmap</a></h2>
+<p class="note"><strong>None of this has shipped.</strong> These are plans, and they may change.</p>
+<ul>
+<li><strong><code>llms.txt</code> and Markdown pages:</strong> use the Markdown that many sites publish for AI tools.</li>
+<li><strong>Local folders and Git repositories:</strong> index docs that aren’t on a website.</li>
+<li><strong>Local semantic search:</strong> find pages by meaning, on your machine. Off by default, and only if it measurably helps.</li>
+</ul>
+<p>Details are in the <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/docs/phases/phase-12-setup-and-sync.md">phase 12 plan</a>.</p>
+<h3 id="shipped"><a href="#shipped">Already shipped</a></h3>
+<dl class="opts">
+<dt>0.6.0</dt><dd>Ready-made packs, <code>sync</code> for npm and Python, repeated pages indexed once</dd>
+<dt>0.5.1</dt><dd><code>cargo binstall</code>, MCP Registry entry</dd>
+<dt>0.5.0</dt><dd><code>setup</code> and <code>sync</code></dd>
+<dt>0.4.0</dt><dd><code>add <span class="f">--cargo-lock</span></code>, rustdoc pages titled by item path</dd>
+<dt>0.3.0</dt><dd>Self-update</dd>
+<dt>0.2.0</dt><dd>Offline packs</dd>
+<dt>0.1.0</dt><dd>First release</dd>
+</dl>
+<p>See the <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/CHANGELOG.md">full changelog</a>.</p>
+</section>
+
+<section aria-labelledby="contributing">
+<h2 id="contributing"><a href="#contributing">Contributing, security and license</a></h2>
+<p>Contributions are welcome, especially in documentation extraction, search relevance, cross-platform support, crawler reliability, MCP compatibility, benchmarks and tests. Open an issue first for anything bigger than a fix, and read <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. These must pass:</p>
+<div class="code"><pre>cargo fmt
+cargo clippy <span class="f">--all-targets</span> -- -D warnings
+cargo test</pre></div>
+<p>Report vulnerabilities privately: on GitHub, open the repository’s Security tab and choose “Report a vulnerability”. See <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+<p>RefDesk is licensed under either the <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/LICENSE-APACHE">Apache License 2.0</a> or the <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/LICENSE-MIT">MIT license</a>, at your option. It is in the MCP Registry as <code>io.github.Bijay-Shre-stha/refdesk</code>.</p>
+</section>
+</main>
+</div>
+<footer>
+  <div class="wrap">
+    <ul>
+      <li><a href="docs.html">Docs</a></li>
+      <li><a href="https://github.com/Bijay-Shre-stha/refdesk">GitHub</a></li>
+      <li><a href="https://crates.io/crates/refdesk">crates.io</a></li>
+      <li><a href="https://github.com/Bijay-Shre-stha/refdesk-packs">refdesk-packs</a></li>
+      <li><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/CHANGELOG.md">Changelog</a></li>
+      <li><a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/SECURITY.md">Security</a></li>
+    </ul>
+    <p class="small muted">Licensed under <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/LICENSE-MIT">MIT</a> or <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/LICENSE-APACHE">Apache-2.0</a>, at your option. Product names belong to their owners and don’t imply endorsement.</p>
+    <p class="small muted">This website uses Google Analytics, loaded with Google Tag Manager, only if you accept. <button class="link" type="button" id="cookie-settings" hidden>Cookie settings</button> <span id="cookie-status" role="status"></span></p>
+  </div>
+</footer>
+</body>
+</html>
