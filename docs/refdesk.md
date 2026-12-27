@@ -1076,7 +1076,7 @@ Refresh should:
 
 A partial crawl must be reported as partial. Do not remove previously indexed documents simply because a temporary network failure prevented their rediscovery.
 
-Pages with identical text are stored once, under the shortest URL. This applies to initial indexing too.
+Pages with identical text in one crawl are stored once, under the shortest URL. This applies to initial indexing too.
 
 ## 12.5 Remove a Source
 

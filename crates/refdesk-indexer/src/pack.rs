@@ -83,13 +83,17 @@ pub fn export(cfg: &Config, source_id: &str, out: &Path) -> Result<Manifest> {
         &cfg.data_dir.join("metadata.db"),
         cfg.storage.sqlite_busy_timeout_ms,
     )?;
-    let (source, docs) = db.snapshot(source_id)?;
+    let (source, mut docs) = db.snapshot(source_id)?;
     if !packable(source.status) {
         return Err(RefDeskError::InvalidInput(format!(
             "{} is {}; only an indexed source can be exported. Run `refdesk index {}` first",
             source.id, source.status, source.id
         )));
     }
+    // A source indexed before 0.6.0 can hold pages that are no longer in its scope (other
+    // versions of `/en/6.0`), and `read` refuses a pack with any of those.
+    let scope = Scope::new(&canonical(&source.base_url)?);
+    docs.retain(|(d, _)| url::Url::parse(&d.url).is_ok_and(|u| scope.contains(&u)));
     let line = |l: &Line| serde_json::to_string(l).expect("pack lines serialize") + "\n";
     // ponytail: the body is built in memory; stream it if packs reach gigabytes.
     let mut body = line(&Line::Source {

@@ -647,6 +647,38 @@ mod tests {
     }
 
     #[test]
+    fn export_leaves_out_pages_that_are_no_longer_in_scope() {
+        let (dir, cfg, _site, _) = setup();
+        let store = Store::open(&cfg).unwrap();
+        let id = store
+            .db
+            .add_source("v6", "https://a.test/en/6.0")
+            .unwrap()
+            .id;
+        let docs = ["6.0", "5.2"].map(|v| {
+            let page = FetchedPage {
+                url: Url::parse(&format!("https://a.test/en/{v}/x")).unwrap(),
+                html: page("a", v, ""),
+                depth: 0,
+            };
+            build_document(&id, &page, &cfg.chunking)
+        });
+        let op = store.db.start_operation("index", Some(&id)).unwrap();
+        let commit = SourceCommit {
+            source_id: &id,
+            upserts: &docs,
+            deletes: &[],
+            status: SourceStatus::Indexed,
+        };
+        store.db.commit_source(&op, &commit).unwrap();
+
+        let file = dir.path().join("v6.rdpack");
+        assert_eq!(crate::pack::export(&cfg, &id, &file).unwrap().documents, 1);
+        let pack = crate::pack::read(&file, &cfg.storage).unwrap();
+        assert_eq!(pack.documents[0].0.url, "https://a.test/en/6.0/x");
+    }
+
+    #[test]
     fn the_https_copy_of_a_page_wins() {
         let doc = |url: &str| {
             let page = FetchedPage {
