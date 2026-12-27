@@ -25,7 +25,7 @@ struct Cli {
     /// Data directory (default: ~/.refdesk)
     #[arg(long, global = true)]
     data_dir: Option<PathBuf>,
-    /// Print `search` and `get` results as JSON
+    /// Print `search`, `get`, `sources` and `status` results as JSON
     #[arg(long, global = true)]
     json: bool,
     #[command(subcommand)]
@@ -227,6 +227,10 @@ fn main() -> Result<()> {
         }
         Command::Sources => {
             let sources = open_db(&cfg)?.list_sources()?;
+            if cli.json {
+                let all: Vec<_> = sources.iter().map(refdesk_mcp::source_json).collect();
+                return print_json(&all);
+            }
             if sources.is_empty() {
                 println!("No sources. Add one with `refdesk add <url>`.");
             }
@@ -241,6 +245,9 @@ fn main() -> Result<()> {
         }
         Command::Status { source_id } => {
             let db = open_db(&cfg)?;
+            if cli.json {
+                return print_json(&refdesk_mcp::status_json(&db, &source_id)?);
+            }
             let s = db.get_source(&source_id)?;
             let (docs, chunks) = db.source_counts(&s.id)?;
             println!("source:       {} ({})", s.name, s.id);

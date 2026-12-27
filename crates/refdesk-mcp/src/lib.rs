@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use refdesk_core::{Config, RefDeskError};
+use refdesk_core::{Config, DocumentationSource, RefDeskError};
 use refdesk_search::SearchService;
 use refdesk_storage::Db;
 use rmcp::handler::server::common::schema_for_input;
@@ -120,37 +120,48 @@ impl RefDeskServer {
         Ok(s)
     }
 
-    /// §11.7 shape.
-    fn source_status(&self, source_id: &str) -> refdesk_core::Result<Value> {
-        let db = self.db();
-        let s = db.get_source(source_id)?;
-        let (document_count, chunk_count) = db.source_counts(&s.id)?;
-        let last_crawl = db.last_crawl(&s.id)?.map(|c| {
-            json!({
-                "status": c.status,
-                "pages_discovered": c.pages_discovered,
-                "pages_processed": c.pages_processed,
-                "pages_failed": c.pages_failed,
-            })
-        });
-        Ok(json!({
-            "source_id": s.id,
-            "name": s.name,
-            "status": s.status.as_str(),
-            "last_indexed_at": s.last_indexed_at,
-            "imported_at": s.imported_at,
-            "document_count": document_count,
-            "chunk_count": chunk_count,
-            "last_crawl": last_crawl,
-        }))
-    }
-
     fn page(&self, a: GetDocumentArgs) -> refdesk_core::Result<refdesk_search::DocumentPage> {
         let offset = non_negative("offset", a.offset)?.unwrap_or(0);
         let max_chars = non_negative("max_chars", a.max_chars)?;
         self.search_service()?
             .get_document(&a.document_id, offset, max_chars)
     }
+}
+
+/// One source as in §11.6. `refdesk sources --json` prints the same.
+pub fn source_json(s: &DocumentationSource) -> Value {
+    json!({
+        "id": s.id,
+        "name": s.name,
+        "base_url": s.base_url,
+        "status": s.status.as_str(),
+        "last_indexed_at": s.last_indexed_at,
+        "imported_at": s.imported_at,
+    })
+}
+
+/// §11.7 shape. `refdesk status --json` prints the same.
+pub fn status_json(db: &Db, source_id: &str) -> refdesk_core::Result<Value> {
+    let s = db.get_source(source_id)?;
+    let (document_count, chunk_count) = db.source_counts(&s.id)?;
+    let last_crawl = db.last_crawl(&s.id)?.map(|c| {
+        json!({
+            "status": c.status,
+            "pages_discovered": c.pages_discovered,
+            "pages_processed": c.pages_processed,
+            "pages_failed": c.pages_failed,
+        })
+    });
+    Ok(json!({
+        "source_id": s.id,
+        "name": s.name,
+        "status": s.status.as_str(),
+        "last_indexed_at": s.last_indexed_at,
+        "imported_at": s.imported_at,
+        "document_count": document_count,
+        "chunk_count": chunk_count,
+        "last_crawl": last_crawl,
+    }))
 }
 
 // ponytail: tools run SQLite/Tantivy reads inline on the runtime; each takes milliseconds on a
@@ -203,19 +214,7 @@ impl RefDeskServer {
         // §11.6 shape.
         respond(self.db().list_sources().map(|all| {
             let total = all.len();
-            let sources: Vec<_> = all
-                .into_iter()
-                .map(|s| {
-                    json!({
-                        "id": s.id,
-                        "name": s.name,
-                        "base_url": s.base_url,
-                        "status": s.status.as_str(),
-                        "last_indexed_at": s.last_indexed_at,
-                        "imported_at": s.imported_at,
-                    })
-                })
-                .collect();
+            let sources: Vec<_> = all.iter().map(source_json).collect();
             json!({ "sources": sources, "total": total })
         }))
     }
@@ -226,7 +225,7 @@ impl RefDeskServer {
         input_schema = schema::<SourceStatusArgs>()
     )]
     fn get_source_status(&self, Parameters(raw): Parameters<JsonObject>) -> CallToolResult {
-        respond(args::<SourceStatusArgs>(raw).and_then(|a| self.source_status(&a.source_id)))
+        respond(args::<SourceStatusArgs>(raw).and_then(|a| status_json(&self.db(), &a.source_id)))
     }
 }
 
