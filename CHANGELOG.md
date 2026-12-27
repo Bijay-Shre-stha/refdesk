@@ -4,15 +4,17 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 ### Added
 
 - All five MCP tools declare the read-only, destructive, idempotent and open-world hints, so clients can see that they only read local data.
 - `refdesk sync` also reads `package-lock.json` and `uv.lock`. npm and Python packages are looked up in a built-in catalog of documentation sites; the ones it doesn't know are listed.
-- `refdesk pack search` and `refdesk pack get`: find and import ready-made packs, with the size and SHA-256 of each pack built into RefDesk. `sync` uses a pack instead of crawling when there is one.
+- `refdesk pack search` and `refdesk pack get`: find and import ready-made packs, with the size and SHA-256 of each pack built into RefDesk. The first 28 packs include tokio, React, Next.js, Vue, TypeScript, Django, NumPy and pandas. `sync` uses a pack instead of crawling when there is one.
 
 ### Fixed
 
-- A source URL ending in a version, such as `https://docs.djangoproject.com/en/6.0`, was taken for a file, so every other version was crawled too. It now covers only that version; `refdesk refresh` cleans up existing sources.
+- A source URL ending in a version, such as `https://docs.djangoproject.com/en/6.0`, was taken for a file, so every other version was crawled too. It now covers only that version. For a source you already have, a `refdesk refresh` in which no page fails drops the others; otherwise remove it and add it again. A pack exported from such a source by an older version can't be imported: export it again.
 
 ### Changed
 

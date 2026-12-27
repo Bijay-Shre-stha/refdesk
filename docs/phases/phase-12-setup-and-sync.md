@@ -130,14 +130,14 @@ A Rust project goes from a fresh install to searchable docs in two commands: `re
 - [x] `sync` prefers an exact-version pack from the catalog over crawling docs.rs.
 - [x] `sync` for `package-lock.json` and `uv.lock`. `ponytail:` other lockfiles (pnpm, yarn, Poetry) when someone asks.
 - [x] A script that crawls, exports and hashes packs, and prints their catalog entries.
-- [ ] First catalog: about 20 popular, clearly licensed projects.
+- [x] First catalog: about 20 popular, clearly licensed projects.
 
 ### Done when
 
 - [x] A wrong hash, wrong size, oversized or cut-off download is refused, and nothing reaches the index. One test each.
 - [x] `pack get` from a local test server makes the docs searchable with no crawl request.
 - [x] Fixture lockfiles for npm and Python give the expected matches and the expected "not in the catalog" list.
-- [ ] Manual check: `pack get` for a real pack on Windows and Linux.
+- [ ] Manual check: `pack get` for a real pack on Windows and Linux. (Windows: done 2026-12-27. Linux: the CI step "ready-made pack".)
 
 ---
 

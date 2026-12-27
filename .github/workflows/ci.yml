@@ -34,6 +34,12 @@ jobs:
         run: cargo test --all-targets
       - name: release build
         run: cargo build --release -p refdesk
+      - name: ready-made pack
+        # The one check against the real refdesk-packs release: download, verify, import, search.
+        shell: bash
+        run: |
+          target/release/refdesk --data-dir "$RUNNER_TEMP/packs" pack get anyhow
+          target/release/refdesk --data-dir "$RUNNER_TEMP/packs" search "context" | grep docs.rs/anyhow
 
   read-only-mcp:
     # The MCP server must not be able to write or crawl (spec §6.1, §11.1): it may not

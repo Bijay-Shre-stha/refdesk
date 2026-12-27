@@ -9,6 +9,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/tokio-rs/tokio/blob/master/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/tokio-1.55.0-2026-12-27.rdpack",
+      "size": 5899944,
+      "sha256": "40f41c164bb379a765999aaf8d98e91f8560770c602512f691db9a589ba86cbb"
     }
   },
   {
@@ -21,6 +26,11 @@
     "license": {
       "name": "MIT OR Apache-2.0",
       "url": "https://github.com/serde-rs/serde/blob/master/LICENSE-MIT"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/serde-1.0.230-2026-12-27.rdpack",
+      "size": 3199252,
+      "sha256": "f4f56a11e686a8b8a65527e61e42bc183a082bf5869087746dc975f81c4aa5e8"
     }
   },
   {
@@ -33,6 +43,11 @@
     "license": {
       "name": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/anyhow/blob/master/LICENSE-MIT"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/anyhow-1.0.105-2026-12-27.rdpack",
+      "size": 301941,
+      "sha256": "c81f1aa8206c9c2500f727bd8120dddd6ac2e3b96306f5ba77592987aa900107"
     }
   },
   {
@@ -45,6 +60,11 @@
     "license": {
       "name": "CC-BY-4.0",
       "url": "https://github.com/reactjs/react.dev/blob/main/LICENSE-DOCS.md"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/react-2026-12-27.rdpack",
+      "size": 3153305,
+      "sha256": "00cff72048d52952c86359129ae243bfe6cfab06120f79dd07f86d4acb0a31f1"
     }
   },
   {
@@ -56,6 +76,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/vercel/next.js/blob/canary/license.md"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/nextjs-2026-12-27.rdpack",
+      "size": 6501134,
+      "sha256": "85da61e8f150ea9cd03d29cf9278e5c8b757f4c62fa46cbc73eed1b98b0d7051"
     }
   },
   {
@@ -67,6 +92,11 @@
     "license": {
       "name": "CC-BY-4.0",
       "url": "https://github.com/vuejs/docs/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/vue-2026-12-27.rdpack",
+      "size": 2296210,
+      "sha256": "bf621b44cfecfb3514c62232a567c5cb07fc4f8641b04007a68854ea800df4df"
     }
   },
   {
@@ -78,6 +108,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/sveltejs/svelte/blob/main/LICENSE.md"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/svelte-2026-12-27.rdpack",
+      "size": 1362581,
+      "sha256": "71fdea376adc2ef61e209395f2864aa9dd7a6fe8a5bcb577913b3dd1d47c4218"
     }
   },
   {
@@ -90,6 +125,11 @@
     "license": {
       "name": "CC-BY-4.0",
       "url": "https://github.com/expressjs/expressjs.com/blob/main/LICENSE.md"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/express-5-2026-12-27.rdpack",
+      "size": 517715,
+      "sha256": "957e03d8cd4d7d4cd4d348fe855d8cd5030f74eb02b0e3dab8e76cc8641fb933"
     }
   },
   {
@@ -101,6 +141,11 @@
     "license": {
       "name": "CC-BY-4.0",
       "url": "https://github.com/microsoft/TypeScript-Website/blob/v2/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/typescript-2026-12-27.rdpack",
+      "size": 4417580,
+      "sha256": "302a392b9edc980984dbc1e28da595512e4ce01742f46c5b2c2e4302edd8edc3"
     }
   },
   {
@@ -119,6 +164,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/vitejs/vite/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/vite-2026-12-27.rdpack",
+      "size": 1253114,
+      "sha256": "d78a24d7324ee2633fa280c3e0efa36184129b88f996b00c4c1e8ecbe43c28ce"
     }
   },
   {
@@ -130,6 +180,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/vitest-dev/vitest/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/vitest-2026-12-27.rdpack",
+      "size": 3421143,
+      "sha256": "3cc9f6908dc93006c7a352928b2f62d15d421c6b785d4e13f9e254cd5f9a747a"
     }
   },
   {
@@ -141,6 +196,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/colinhacks/zod/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/zod-2026-12-27.rdpack",
+      "size": 846883,
+      "sha256": "8c019c24cd740a5c9cd86db970dcc2f3033932cfe2faac40fe861a6f3b6f8507"
     }
   },
   {
@@ -152,6 +212,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/eslint/eslint/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/eslint-2026-12-27.rdpack",
+      "size": 6058162,
+      "sha256": "2d90ed47f18b01261d9a1a21cc3f929773ac9da2861520b4037b966a26088133"
     }
   },
   {
@@ -163,6 +228,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/prettier/prettier/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/prettier-2026-12-27.rdpack",
+      "size": 638797,
+      "sha256": "7ce59337fdf9fd86fc023bb288b8269e635526890cbb6cbd024a9ff9d39b2a42"
     }
   },
   {
@@ -174,6 +244,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/fastify/fastify/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/fastify-2026-12-27.rdpack",
+      "size": 1433799,
+      "sha256": "cf4bcd90140b6f1baad3dd4dcbe931021ca5fb877e51c00b92b8b812d6f28374"
     }
   },
   {
@@ -186,6 +261,11 @@
     "license": {
       "name": "Apache-2.0",
       "url": "https://github.com/microsoft/playwright/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/playwright-2026-12-27.rdpack",
+      "size": 5724474,
+      "sha256": "3c12748544c01fbeec5aeb59587573061e9a188afa6b4fab7e1c34ce45b88262"
     }
   },
   {
@@ -197,6 +277,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/honojs/website/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/hono-2026-12-27.rdpack",
+      "size": 967800,
+      "sha256": "87c6d96484ab6dceece2887240e575860c763485b1b2f4389beeeedb3fc1b661"
     }
   },
   {
@@ -208,6 +293,11 @@
     "license": {
       "name": "Apache-2.0",
       "url": "https://github.com/psf/requests/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/requests-2026-12-27.rdpack",
+      "size": 901837,
+      "sha256": "2632fbf9e168a38f43b06007fe1deaca5da2aac3d77c7fc5fe672be999954be6"
     }
   },
   {
@@ -219,6 +309,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/fastapi/fastapi/blob/master/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/fastapi-2026-12-27.rdpack",
+      "size": 1444882,
+      "sha256": "ffa7c23dc5d7fe4eb9d00d7294de2f49cd13fe1a657a9d2e0722e04b0643a6c2"
     }
   },
   {
@@ -230,6 +325,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/pydantic/pydantic/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/pydantic-2026-12-27.rdpack",
+      "size": 4600672,
+      "sha256": "d8e18978133c625330c6985b82bb8e1c5aa2a2f4f2ce1c0e21aeef0bad87bb2c"
     }
   },
   {
@@ -242,6 +342,11 @@
     "license": {
       "name": "BSD-3-Clause",
       "url": "https://github.com/django/django/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/django-6.0-2026-12-27.rdpack",
+      "size": 15857263,
+      "sha256": "215564e0f0a67332731ff31eab2acda15b2e06acb1070eb3eb39f4896fec68c9"
     }
   },
   {
@@ -254,6 +359,11 @@
     "license": {
       "name": "BSD-3-Clause",
       "url": "https://github.com/django/django/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/django-5.2-2026-12-27.rdpack",
+      "size": 15393340,
+      "sha256": "a4843181bdb86fd5c3e020ef3f2a8ef76df01a94d5424f73dfc46b17b3002a76"
     }
   },
   {
@@ -265,6 +375,11 @@
     "license": {
       "name": "BSD-3-Clause",
       "url": "https://github.com/pallets/flask/blob/main/LICENSE.txt"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/flask-2026-12-27.rdpack",
+      "size": 1852520,
+      "sha256": "33b8f05a8a0b7c46d9ab288bb981a32109422a059eebfed62f65611a2521b7b4"
     }
   },
   {
@@ -276,6 +391,11 @@
     "license": {
       "name": "BSD-3-Clause",
       "url": "https://github.com/pallets/click/blob/main/LICENSE.txt"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/click-2026-12-27.rdpack",
+      "size": 1174030,
+      "sha256": "3c8559c7f0bdf28640927b83ba0f4359c426c4ed49b5ea9b6abdfbbb1dbb1db8"
     }
   },
   {
@@ -287,6 +407,11 @@
     "license": {
       "name": "BSD-3-Clause",
       "url": "https://github.com/numpy/numpy/blob/main/LICENSE.txt"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/numpy-2026-12-27.rdpack",
+      "size": 14478870,
+      "sha256": "f2ae633cee9aa8242eb05a0db8c2ec02094d6c7522a734e438cab1744035707f"
     }
   },
   {
@@ -298,6 +423,11 @@
     "license": {
       "name": "BSD-3-Clause",
       "url": "https://github.com/pandas-dev/pandas/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/pandas-2026-12-27.rdpack",
+      "size": 9004602,
+      "sha256": "38af3660365b20bf3cadf5b6fdb3bf4ef6b22d69ef8a0694ad26b9a92b61aa60"
     }
   },
   {
@@ -309,6 +439,11 @@
     "license": {
       "name": "MIT",
       "url": "https://github.com/pytest-dev/pytest/blob/main/LICENSE"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/pytest-2026-12-27.rdpack",
+      "size": 7082650,
+      "sha256": "7f1f5741a83e755854943e1d16bd2c0b044091378bb4e6852e3f530d88534919"
     }
   },
   {
@@ -320,6 +455,11 @@
     "license": {
       "name": "BSD-3-Clause",
       "url": "https://github.com/encode/httpx/blob/master/LICENSE.md"
+    },
+    "pack": {
+      "url": "https://github.com/Bijay-Shre-stha/refdesk-packs/releases/download/2026-12-27/httpx-2026-12-27.rdpack",
+      "size": 336783,
+      "sha256": "19058ecb7b461837a928120594cd052963e0b593d6cb41391d3a16bc6c604c64"
     }
   }
 ]
