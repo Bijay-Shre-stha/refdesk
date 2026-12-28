@@ -156,7 +156,7 @@ Other commands print a one-line notice on stderr, at most once a day, when a new
 | `refdesk pack export <source-id> [-o file.rdpack]` | Write one source to a portable, checksummed pack |
 | `refdesk pack import <file> [--as <name>] [--replace]` | Load a pack on another machine, with no network access. The checksum catches damage, not forgery: import only packs you trust |
 
-Global flags: `--data-dir <path>` (default `~/.refdesk`), and `--json` for `search` and `get` output.
+Global flags: `--data-dir <path>` (default `~/.refdesk`), and `--json` for `search`, `get`, `sources` and `status` output.
 
 A refresh that can't reach some pages keeps them; it doesn't delete documents just because they weren't rediscovered.
 

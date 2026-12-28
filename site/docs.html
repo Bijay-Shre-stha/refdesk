@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>RefDesk docs: commands, packs, MCP tools and configuration</title>
-<meta name="description" content="Everything RefDesk 0.6.0 does: installing, connecting AI clients, syncing lockfiles, ready-made packs, every command, the five MCP tools, crawling rules, configuration and troubleshooting.">
+<meta name="description" content="Everything RefDesk 0.6.1 does: installing, connecting AI clients, syncing lockfiles, ready-made packs, every command, the five MCP tools, crawling rules, configuration and troubleshooting.">
 <link rel="canonical" href="https://bijay-shre-stha.github.io/refdesk/docs.html">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="RefDesk">
 <meta property="og:title" content="RefDesk docs">
-<meta property="og:description" content="Every command, pack, MCP tool and setting in RefDesk 0.6.0.">
+<meta property="og:description" content="Every command, pack, MCP tool and setting in RefDesk 0.6.1.">
 <meta property="og:url" content="https://bijay-shre-stha.github.io/refdesk/docs.html">
 <meta name="theme-color" content="#edf1ee" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1411" media="(prefers-color-scheme: dark)">
@@ -61,7 +61,7 @@
 
 <main id="main" tabindex="-1">
 <h1>RefDesk docs</h1>
-<p class="lead">Everything RefDesk 0.6.0 does. New here? Start with the <a href="./#quick-start">quick start</a>.</p>
+<p class="lead">Everything RefDesk 0.6.1 does. New here? Start with the <a href="./#quick-start">quick start</a>.</p>
 
 <section aria-labelledby="install">
 <h2 id="install"><a href="#install">Install and update</a></h2>
@@ -183,7 +183,7 @@ refdesk sync</pre></div>
 <h3 id="sync-limits"><a href="#sync-limits">Limits</a></h3>
 <ul>
 <li><code>sync</code> holds the writer lock until it finishes, so other index writes are refused until then. The MCP server keeps answering meanwhile.</li>
-<li>A crate whose library name differs from its package name, or that has no docs on docs.rs, fails each time. Leave it out by naming the others with <code><span class="f">--only</span></code>, or use <code>refdesk add</code> with the right URL.</li>
+<li>A crate that has no docs on docs.rs fails each time. Leave it out by naming the others with <code><span class="f">--only</span></code>, or use <code>refdesk add</code> with the right URL.</li>
 <li>Other lockfiles (pnpm, yarn, Poetry) aren’t read.</li>
 </ul>
 
@@ -271,7 +271,7 @@ refdesk pack import book.rdpack <span class="f">--as</span> "Rust book"</pre></d
 <h3 id="cli-global"><a href="#cli-global">Options for every command</a></h3>
 <dl class="opts">
 <dt><span class="f">--data-dir</span> &lt;path&gt;</dt><dd>Data directory. Default: <code>~/.refdesk</code>.</dd>
-<dt><span class="f">--json</span></dt><dd>Print <code>search</code> and <code>get</code> results as JSON.</dd>
+<dt><span class="f">--json</span></dt><dd>Print <code>search</code>, <code>get</code>, <code>sources</code> and <code>status</code> results as JSON.</dd>
 <dt><span class="f">-h</span>, <span class="f">--help</span></dt><dd>Print help.</dd>
 <dt>-V, <span class="f">--version</span></dt><dd>Print the version (<code>refdesk <span class="f">--version</span></code>).</dd>
 </dl>
@@ -626,7 +626,7 @@ default_limit = 8</pre></div>
 <div><dt>“Metadata database needs a migration”</dt><dd>You updated from an old version. Run <code>refdesk doctor</code> once.</dd></div>
 <div><dt>Some pages failed (exit code 2)</dt><dd>The rest is saved and searchable. Run <code>refdesk status &lt;source-id&gt;</code>, then <code>refdesk refresh &lt;source-id&gt;</code> to retry.</dd></div>
 <div><dt>“robots.txt unavailable; nothing crawled”</dt><dd>The site’s robots.txt couldn’t be reached or returned a server error. Try again later.</dd></div>
-<div><dt>One crate fails in every <code>sync</code></dt><dd>Its library name differs from its package name, or it has no docs on docs.rs. Name the others with <code><span class="f">--only</span></code>, or <code>refdesk add</code> the right URL.</dd></div>
+<div><dt>One crate fails in every <code>sync</code></dt><dd>It has no docs on docs.rs. Name the others with <code><span class="f">--only</span></code>, or <code>refdesk add</code> the right URL.</dd></div>
 <div><dt>“No <code>packages</code> section” in package-lock.json</dt><dd>The lockfile is from before npm 7. Run <code>npm install</code> with npm 7 or later.</dd></div>
 <div><dt><code>pack get</code> says the site is already registered</dt><dd>Add <code><span class="f">--replace</span></code> to overwrite that source with the pack.</dd></div>
 <div><dt><code>setup</code> says the server is already registered, but it’s the wrong one</dt><dd><code>setup</code> never replaces an entry. <a href="#setup-undo">Remove it</a>, then run <code>refdesk setup <span class="f">--yes</span></code> again.</dd></div>
@@ -646,6 +646,7 @@ default_limit = 8</pre></div>
 <p>Details are in the <a href="https://github.com/Bijay-Shre-stha/refdesk/blob/main/docs/phases/phase-12-setup-and-sync.md">phase 12 plan</a>.</p>
 <h3 id="shipped"><a href="#shipped">Already shipped</a></h3>
 <dl class="opts">
+<dt>0.6.1</dt><dd><code><span class="f">--json</span></code> for <code>sources</code> and <code>status</code>, <code>sync</code> for crates with a custom library name</dd>
 <dt>0.6.0</dt><dd>Ready-made packs, <code>sync</code> for npm and Python, repeated pages indexed once</dd>
 <dt>0.5.1</dt><dd><code>cargo binstall</code>, MCP Registry entry</dd>
 <dt>0.5.0</dt><dd><code>setup</code> and <code>sync</code></dd>

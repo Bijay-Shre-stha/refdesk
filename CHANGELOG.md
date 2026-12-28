@@ -4,6 +4,12 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
+### Added
+
+- `refdesk sources` and `refdesk status` print JSON with `--json`, with the same fields as the MCP tools `list_sources` and `get_source_status`. `sources` prints a plain list, `[]` when there is none.
+
 ### Fixed
 
 - `refdesk sync` indexes crates whose library name differs from the package name, such as `md-5`: it reads the name from docs.rs's redirect. A failed source left by an earlier version can be removed with `refdesk remove`.
