@@ -9,6 +9,7 @@ pub mod test_server;
 use std::collections::{HashSet, VecDeque};
 use std::time::Duration;
 
+use encoding_rs::{Encoding, UTF_8};
 use refdesk_core::{CrawlStats, RefDeskError, Result, config::Crawler};
 use refdesk_discovery::{Robots, Scope, extract_links, normalize, parse_sitemap};
 use tokio::task::JoinSet;
@@ -184,9 +185,7 @@ impl<'a, F: FnMut(CrawlEvent) -> Result<()>> Crawl<'a, F> {
                 return Ok(()); // over the page cap, or a page we already have or will fetch
             }
         }
-        // ponytail: UTF-8 only; add charset sniffing if non-UTF-8 docs show up.
-        let html = String::from_utf8(f.body)
-            .unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned());
+        let html = decode_html(&f.content_type, f.body);
         if depth < self.cfg.max_depth {
             // A rustdoc page's `all.html` lists every item: one huge page duplicating the rest.
             let rustdoc = html.contains(r#"<meta name="generator" content="rustdoc">"#);
@@ -308,6 +307,30 @@ impl<'a, F: FnMut(CrawlEvent) -> Result<()>> Crawl<'a, F> {
         }
         self.last_request = Some(Instant::now());
     }
+}
+
+fn decode_html(content_type: &str, body: Vec<u8>) -> String {
+    let mime = content_type.parse::<mime::Mime>().ok();
+    let encoding = match mime.as_ref().and_then(|m| m.get_param(mime::CHARSET)) {
+        Some(label) => Encoding::for_label(label.as_str().as_bytes()),
+        None => {
+            // HTML charset declarations belong in the first 1024 bytes. Only parse that prefix.
+            let prefix = String::from_utf8_lossy(&body[..body.len().min(1024)]);
+            let doc = scraper::Html::parse_document(&prefix);
+            let meta = scraper::Selector::parse("meta[charset]").expect("static selector");
+            doc.select(&meta)
+                .next()
+                .and_then(|tag| tag.attr("charset"))
+                .and_then(|label| Encoding::for_label(label.as_bytes()))
+        }
+    };
+    if let Some(enc) = encoding
+        && enc != UTF_8
+    {
+        return enc.decode_without_bom_handling(&body).0.into_owned();
+    }
+    // Reuse the response buffer for valid UTF-8, including when the label is unknown.
+    String::from_utf8(body).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())
 }
 
 fn join(base: &Url, path: &str) -> Result<Url> {
@@ -452,6 +475,62 @@ mod tests {
             assert_eq!(n, want, "{h}: {hits:?}");
         }
         assert_eq!(hits[0], "/robots.txt", "robots.txt comes first");
+    }
+
+    async fn crawl_html(content_type: &'static str, body: &'static [u8]) -> String {
+        let srv = serve(move |path, _| match path {
+            "/" => Resp::new(200, content_type, body),
+            _ => Resp::status(404),
+        })
+        .await;
+        let mut html = None;
+        let stats = crawl(&cfg(), &url(&srv.base), LOCAL, |event| {
+            match event {
+                CrawlEvent::Page(page) => html = Some(page.html),
+                CrawlEvent::Error { message, .. } => panic!("{message}"),
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+        assert_eq!((stats.processed, stats.failed), (1, 0));
+        html.unwrap()
+    }
+
+    #[tokio::test]
+    async fn header_charset_takes_precedence_over_meta() {
+        let html = crawl_html(
+            r#"text/html; version=1; Charset="Windows-1252""#,
+            b"<meta charset=utf-8><p>caf\xe9 \x80</p>",
+        )
+        .await;
+        assert_eq!(html, "<meta charset=utf-8><p>café €</p>");
+    }
+
+    #[tokio::test]
+    async fn meta_charset_without_header_charset() {
+        let html = crawl_html(
+            "text/html",
+            b"<META CHARSET='windows-1252'><p>\x93Hi\x94</p>",
+        )
+        .await;
+        assert_eq!(html, "<META CHARSET='windows-1252'><p>“Hi”</p>");
+    }
+
+    #[tokio::test]
+    async fn missing_charset_uses_utf8() {
+        let html = crawl_html(
+            "text/html",
+            "<!-- <meta charset=windows-1252> --><p>café</p>".as_bytes(),
+        )
+        .await;
+        assert!(html.ends_with("<p>café</p>"));
+    }
+
+    #[tokio::test]
+    async fn unknown_charset_keeps_lossy_utf8() {
+        let html = crawl_html("text/html; charset=unknown", b"<p>caf\xc3\xa9 \xff</p>").await;
+        assert_eq!(html, "<p>café �</p>");
     }
 
     #[test]

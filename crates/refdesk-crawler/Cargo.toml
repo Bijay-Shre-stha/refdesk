@@ -8,9 +8,12 @@ repository.workspace = true
 readme.workspace = true
 
 [dependencies]
+encoding_rs = "0.8.44"
+mime = "0.3.18"
 refdesk-core = { version = "0.6.1", path = "../refdesk-core" }
 refdesk-discovery = { version = "0.6.1", path = "../refdesk-discovery" }
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+scraper = "0.29.0"
 tokio = { version = "1.54.2", features = ["rt", "net", "time", "macros"] }
 tracing = "0.1.44"
 url = "2.5.9"

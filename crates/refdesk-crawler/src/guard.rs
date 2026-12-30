@@ -161,6 +161,7 @@ pub struct Fetched {
     /// Final URL after redirects, as served (not normalized: relative links resolve against it).
     pub url: Url,
     pub status: u16,
+    pub content_type: String,
     /// Read only for 2xx responses.
     pub body: Vec<u8>,
 }
@@ -294,6 +295,7 @@ impl Fetcher {
             let f = Fetched {
                 url: final_url,
                 status,
+                content_type: String::new(),
                 body: Vec::new(),
             };
             return (Ok(f), retry_after);
@@ -335,6 +337,7 @@ impl Fetcher {
         let f = Fetched {
             url: final_url,
             status,
+            content_type: ctype,
             body,
         };
         (Ok(f), None)
